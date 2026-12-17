@@ -1444,7 +1444,12 @@ th{color:var(--mut);font-weight:600}
 #lkdots.shk{animation:bioShake .45s}
 #lkpad{display:grid;grid-template-columns:repeat(3,68px);gap:14px 22px;justify-content:center}
 .lkk{width:68px;height:68px;padding:0;border-radius:50%;font-size:27px;font-weight:600;color:#f1f5fc;background:radial-gradient(circle at 35% 25%,rgba(255,255,255,.17),rgba(255,255,255,.05));box-shadow:0 6px 14px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center}
-.lkk:active{background:rgba(255,255,255,.26);transform:scale(.93)}
+.lkk{-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;user-select:none;-webkit-user-select:none;transition:transform .12s}
+.lkk:focus,.lkk:focus-visible{outline:none}
+.lkk:active{transform:scale(.88);filter:none}
+.lkk.lkok{color:#34d27b}
+#lgo{display:none}
+#lock.rec #lgo{display:block}
 .lkf{color:#dfe8fa}
 #lgo{margin-top:26px;width:100%;max-width:300px;height:54px;font-size:19px;border-radius:999px;background:linear-gradient(90deg,#2563eb,#0a8fd0);border:1px solid rgba(120,180,255,.6);box-shadow:0 0 26px rgba(37,99,235,.55)}
 #lmsg{min-height:18px;margin-top:8px;color:#ff8a80;text-align:center}
@@ -1455,6 +1460,77 @@ th{color:var(--mut);font-weight:600}
 #bioMark{position:relative;inset:auto;margin:22px auto auto}
 #lock:has(#bioMark.on) .lkcard{display:none}
 
+/* v71: yeni tasarım (açık/koyu) */
+:root{--navon:#2563eb;--hbg:#fff;--hbd:#e1e7f2;--htx:#0f1729;--hmut:#64708b;--hsh:0 2px 4px rgba(16,23,46,.04),0 12px 30px rgba(16,23,46,.09);--hup:#0a9b5e;--hdn:#e0443a;--h2bg:#fff;--h2bd:#e3e8f2;--lkbg:linear-gradient(180deg,#f7f9fe 0%,#eaf0fb 60%,#f6efe0 100%);--lktx:#0f1729;--lksub:#64708b;--lkkey:radial-gradient(circle at 35% 25%,#fff,#eef2fa);--lkkb:#dbe3f1;--lkkt:#0f1729;--lksh:0 4px 12px rgba(30,50,100,.14);--lkdot:rgba(37,99,235,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--navon:#e8bf6a;--hbg:linear-gradient(180deg,rgba(60,100,190,.22),rgba(14,24,48,.85));--hbd:rgba(130,165,255,.25);--htx:#eef2fb;--hmut:#c4cde2;--hsh:0 14px 40px rgba(2,6,18,.5);--hup:#b9ffdc;--hdn:#ffd2cd;--h2bg:rgba(255,255,255,.06);--h2bd:rgba(255,255,255,.14)}}
+:root[data-theme="dark"]{--navon:#e8bf6a;--hbg:linear-gradient(180deg,rgba(60,100,190,.22),rgba(14,24,48,.85));--hbd:rgba(130,165,255,.25);--htx:#eef2fb;--hmut:#c4cde2;--hsh:0 14px 40px rgba(2,6,18,.5);--hup:#b9ffdc;--hdn:#ffd2cd;--h2bg:rgba(255,255,255,.06);--h2bd:rgba(255,255,255,.14)}
+.hero{background:var(--hbg);border-color:var(--hbd);box-shadow:var(--hsh);color:var(--htx)}
+.hero .l{color:var(--htx)}.hero .hts,.hero .hnote,.hero .hh span{color:var(--hmut)}
+.hero .gu{color:var(--hup)}.hero .gd{color:var(--hdn)}
+:root:not([data-theme="dark"]) .hero .eye{background:rgba(15,23,41,.07);color:var(--htx)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero .eye{background:rgba(255,255,255,.18);color:#fff}}
+:root[data-theme="dark"] .hero .eye{background:rgba(255,255,255,.18);color:#fff}
+.two>div,.stats div{background:var(--h2bg);border:1px solid var(--h2bd)}
+.two>div.kn{background:rgba(224,68,58,.08);border-color:rgba(224,68,58,.35)}
+.two>div.kp{background:rgba(10,155,94,.08);border-color:rgba(10,155,94,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .two>div.kn{background:rgba(150,40,55,.3);border-color:rgba(255,100,110,.45)}:root:not([data-theme="light"]) .two>div.kp{background:rgba(25,140,100,.28);border-color:rgba(55,224,160,.45)}}
+:root[data-theme="dark"] .two>div.kn{background:rgba(150,40,55,.3);border-color:rgba(255,100,110,.45)}
+:root[data-theme="dark"] .two>div.kp{background:rgba(25,140,100,.28);border-color:rgba(55,224,160,.45)}
+nav button.on{color:var(--navon);position:relative}
+nav button.on::before{content:"";position:absolute;top:-9px;left:22%;right:22%;height:3px;border-radius:0 0 4px 4px;background:var(--navon)}
+nav button.on span{filter:none}
+.badge{border-radius:999px;padding:7px 14px}
+.badge::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fd27f;margin-right:7px;vertical-align:1px}
+.badge.ok::after,.badge.bad::after{display:none}
+.badge.bad::before{background:#ff6b6b}
+.seg button.on,.chp button.on,.rng button.on{background:#2563eb;color:#fff;border-color:#2563eb}
+:root:not([data-theme="dark"]) h1{color:var(--tx)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) h1{color:#e8bf6a}}
+:root[data-theme="dark"] h1{color:#e8bf6a}
+/* açık tema kilit ekranı */
+:root[data-theme="light"] #lockbg{background:var(--lkbg)}
+:root[data-theme="light"] #lock{background:#f3f6fc}
+:root[data-theme="light"] #lock .lkh,:root[data-theme="light"] .lkh{color:var(--lktx)}
+:root[data-theme="light"] .lks{color:var(--lksub)}
+:root[data-theme="light"] .lkt{color:#b8892a}
+:root[data-theme="light"] .lkk{background:var(--lkkey);border-color:var(--lkkb);color:var(--lkkt);box-shadow:var(--lksh)}
+:root[data-theme="light"] #lkdots i{border-color:var(--lkdot);background:rgba(37,99,235,.06)}
+:root[data-theme="light"] #lkdots i.on{background:#2563eb;border-color:#2563eb;box-shadow:0 0 10px rgba(37,99,235,.5)}
+:root[data-theme="light"] #lforgot,:root[data-theme="light"] #bioToPin{color:#51607f}
+:root[data-theme="light"] .lkcurves,:root[data-theme="light"] .coin{opacity:.55}
+:root[data-theme="light"] #lockbg img{display:none}
+@media (prefers-color-scheme:light){
+:root:not([data-theme]) #lockbg{background:var(--lkbg)}
+:root:not([data-theme]) #lock{background:#f3f6fc}
+:root:not([data-theme]) #lock .lkh,:root:not([data-theme]) .lkh{color:var(--lktx)}
+:root:not([data-theme]) .lks{color:var(--lksub)}
+:root:not([data-theme]) .lkt{color:#b8892a}
+:root:not([data-theme]) .lkk{background:var(--lkkey);border-color:var(--lkkb);color:var(--lkkt);box-shadow:var(--lksh)}
+:root:not([data-theme]) #lkdots i{border-color:var(--lkdot);background:rgba(37,99,235,.06)}
+:root:not([data-theme]) #lkdots i.on{background:#2563eb;border-color:#2563eb;box-shadow:0 0 10px rgba(37,99,235,.5)}
+:root:not([data-theme]) #lforgot,:root:not([data-theme]) #bioToPin{color:#51607f}
+:root:not([data-theme]) .lkcurves,:root:not([data-theme]) .coin{opacity:.55}
+:root:not([data-theme]) #lockbg img{display:none}
+}
+.lkk.lkok,:root[data-theme] .lkk.lkok,:root:not([data-theme]) .lkk.lkok{color:#22c55e!important}
+/* v72: sektör haritası + ayarlar */
+.tms{position:relative;height:360px;margin-top:8px;border-radius:12px;overflow:hidden}
+.tms .sct{position:absolute;padding:1.5px;box-sizing:border-box;display:flex;flex-direction:column}
+.tms .sch{font-size:10.5px;font-weight:800;padding:2px 5px;border-radius:5px 5px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.tms .scb{position:relative;flex:1;min-height:0}
+.tms .scb>div{position:absolute;box-sizing:border-box;border:1px solid rgba(0,0,0,.18);padding:3px 4px;overflow:hidden;cursor:pointer;line-height:1.2}
+.tms .scb b{font-size:11.5px;display:block}.tms .scb span{font-size:10px;opacity:.95}
+.set{border-radius:20px}
+.set>div,.set>#secPanel>div{padding:15px 16px}
+.set .sl>span{font-weight:600;font-size:15px}
+.sw{position:relative;display:inline-block;width:50px;height:30px;flex:none;margin:0}
+.sw input{opacity:0;width:100%;height:100%;margin:0;position:absolute;inset:0;z-index:2;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:99px;background:var(--cb);transition:background .18s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .18s}
+.sw input:checked+i{background:#2563eb}.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:disabled+i{opacity:.4}
+#bioSel{display:none}
+#taTgl{border-radius:99px;padding:7px 18px;background:var(--fill);border:1px solid var(--cb);box-shadow:none;font-weight:700}
 /* v69: yazı boyutu + kilit ekranı sığdırma */
 html{--fs:.85}
 html[data-fs="m"]{--fs:.92}
@@ -1754,7 +1830,7 @@ try {
 <section class="tab" id="t-kz">
  <div class="seg" id="seg"><button class="on" data-v="kzv">Güncel Durum</button><button data-v="chv">Getiri Grafiği</button><button data-v="dsv">Dağılım Grafikleri</button><button data-v="tav">Teknik Analizler</button><button data-v="smv">Hisse Tarama</button><button data-v="mpv">Analiz Haritaları</button><button data-v="rkv">Risk Analizleri</button><button data-v="rpv">İstatikler</button></div>
  <div class="sv on" id="kzv"><div class="hero" id="kzhero"></div><h3>Toplam K/Z</h3><div id="kzlist"></div></div>
- <div class="sv" id="chv"><div class="card"><div class="row"><b id="cht">Portföy Değeri (₺)</b><div class="rng" id="rng"><button data-r="30">1A</button><button data-r="90">3A</button><button data-r="180">6A</button><button data-r="365">1Y</button><button data-r="0">Tümü</button></div></div>
+ <div class="sv" id="chv"><div id="cumBox"></div><div class="card"><div class="row"><b id="cht">Portföy Değeri (₺)</b><div class="rng" id="rng"><button data-r="30">1A</button><button data-r="90">3A</button><button data-r="180">6A</button><button data-r="365">1Y</button><button data-r="0">Tümü</button></div></div>
   <div class="seg" id="cmode" style="margin:10px 0 0"><button class="on" data-c="try">Toplam Değer (₺)</button><button data-c="pct">Toplam Getiri (%)</button></div>
   <div class="chp" id="ixsel" style="display:none"></div><div id="chart" style="margin-top:10px"></div><div class="leg" id="chleg"></div><div class="mut sm" id="chnote" style="margin-top:8px"></div></div></div>
  <div class="sv" id="dsv"><div class="card" id="dsT"></div><div class="card" id="dsB"></div><div class="card" id="dsC"></div></div>
@@ -1812,7 +1888,7 @@ try {
 </section>
 
 <section class="tab" id="t-bak">
- <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v69</span></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v72</span></div>
  <div class="card set"><div class="sl"><span>Tema</span><div class="chp" id="themeSeg"><button data-t="light">Açık</button><button data-t="dark">Koyu</button><button data-t="" class="on">Sistem</button></div></div><div class="sl"><span>Yazı boyutu</span><div class="chp" id="fsSeg"><button data-f="s" class="on">Küçük</button><button data-f="m">Orta</button><button data-f="l">Büyük</button></div></div></div>
  <h3>Güvenlik</h3>
  <div class="card set">
@@ -1821,7 +1897,7 @@ try {
   <div id="secPanel" style="display:none">
   <div><div class="g2"><input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="4-8 haneli PIN"><button id="pinSet">Kaydet</button></div><input id="recNew" type="password" maxlength="64" autocomplete="off" placeholder="Kurtarma şifresi (en az 6 karakter)" style="margin-top:8px"><button class="s" id="pinOff" style="margin-top:8px">PIN’i kaldır (Mevcut PIN’i yazınız)</button></div>
   <div class="sl"><span>Ekran Kilitlenme Süresi</span><select id="lockAfter" style="width:auto"><option value="0">Hemen</option><option value="60">1 dk sonra</option><option value="300">5 dk sonra</option><option value="-1">Kapalı</option></select></div>
-  <div class="sl"><span>Biyometrik Giriş</span><select id="bioSel" style="width:auto"><option value="0">Kapalı</option><option value="1">Açık</option></select></div>
+  <div class="sl"><span>Biyometrik Giriş</span><select id="bioSel" style="width:auto"><option value="0">Kapalı</option><option value="1">Açık</option></select><label class="sw"><input type="checkbox" id="bioSw"><i></i></label></div>
  <div class="mut sm" id="bioNot">DİKKAT! Parmak izi ya da yüz kilidi, telefondaki güvenlik çipinde doğrulanır; uygulamaya yalnızca evet/hayır cevabını alır, biyometrik veriler hiçbir şekilde alınmamaktadır ve kaydedilmemektedir. PIN yedek doğrulamadır. 3 biyometrik denemeden sonra 3 PIN hakkı mevcuttur.</div>
  <div class="mut sm">PIN ve kurtarma şifresi telefondaki verileri şifreler (portföy kayıtları, GitHub anahtarı, geçmiş). PIN’in unutulması halinde kurtarma şifresiyle giriniz. Kurtarma şifresinin unutulması durumumda telefondaki veri okunamaz; GitHub yedeğinden geri yükleyiniz. 4 haneli PIN tek başına zayıf bir şifredir; mümkünse 6-8 hane kullanınız.</div>
  <div><button class="s" id="secClose">🔒 Ayarları Kapat</button></div>
@@ -7363,6 +7439,9 @@ function renderMap() {
     })
     .join('')}</div>
   ${anlzB(mapAnalysis(rows, tot))}<div class="mut sm" style="margin-top:6px"></div></div>`;
+  try {
+    h += sectorHeatHTML(rows);
+  } catch (e) {}
   h += `<div class="card"><div class="row"><b>📅 Aylık Takvim Isı Haritası</b><span class="mut sm">Aylık % K/Z</span></div>${calHeatHTML()}</div>`;
   h += `<div class="card"><div class="row"><b>🔗 Birliktelik Haritası</b><span class="mut sm">son ~3 Ay, Günlük</span></div>${corrHTML()}</div>`;
   $('mpv').innerHTML = h;
@@ -7802,10 +7881,149 @@ function concHTML() {
   return `<div class="card"><div class="row"><b>⚖️ Sektör ve Para Birimi Dağılımı</b><span class="mut sm">sınırlar %${HS_CONF.sec} / %${HS_CONF.cur}</span></div><div class="chips-row"><span class="mut sm">Sektör:</span>${chips(c.sec)}</div><div class="chips-row"><span class="mut sm">Para birimi:</span>${chips(c.cur)}</div>${anlzB(w.length ? w.join(' ') : 'Sektör ve para birimi dağılımı sınırların içinde.')}</div>`;
 }
 
+
+function spkSvg(a, w, h) {
+  if (!a || a.length < 5) return '';
+  w = w || 74;
+  h = h || 26;
+  const lo = Math.min(...a),
+    hi = Math.max(...a),
+    X = i => 1 + (i * (w - 2)) / (a.length - 1),
+    Y = v => h - 2 - ((v - lo) / (hi - lo || 1)) * (h - 4),
+    up = a[a.length - 1] >= a[0],
+    col = up ? 'var(--up)' : 'var(--dn)';
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="flex:none;display:block"><polyline fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${a.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}"/></svg>`;
+}
+
+function riskGauge(h, k) {
+  const parts = [];
+  const sc = (v, a, b) => Math.max(0, Math.min(10, ((v - a) / (b - a)) * 10));
+  if (h && h.vol != null) parts.push(sc(h.vol, 10, 50));
+  else if (k) parts.push(sc(k.sd * Math.sqrt(252), 10, 50));
+  if (h) parts.push(sc(h.wmax, 15, 50));
+  if (k) parts.push(sc(k.mdd, 5, 40));
+  if (!parts.length) return '';
+  const v = parts.reduce((a, b) => a + b, 0) / parts.length,
+    lab = v < 3.4 ? 'Düşük Risk' : v < 6.7 ? 'Orta Risk' : 'Yüksek Risk',
+    col = v < 3.4 ? '#10b981' : v < 6.7 ? '#f59e0b' : '#ef4444',
+    cx = 110,
+    cy = 100,
+    R = 80,
+    pt = (t, r) => [cx - r * Math.cos(Math.PI * t), cy - r * Math.sin(Math.PI * t)],
+    arc = (t0, t1, c) => {
+      const a = pt(t0, R),
+        b = pt(t1, R);
+      return `<path d="M${a[0].toFixed(1)},${a[1].toFixed(1)} A${R},${R} 0 0 1 ${b[0].toFixed(1)},${b[1].toFixed(1)}" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="butt"/>`;
+    },
+    n = pt(v / 10, R - 22),
+    note = [
+      h && h.vol != null ? 'yıllık oynaklık ±%' + Math.round(h.vol) : null,
+      h ? 'en büyük pay ' + h.los + ' %' + Math.round(h.wmax) : null,
+      k ? 'en derin düşüş −%' + Math.round(k.mdd) : null
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  return `<div class="card"><div class="row"><b>🧭 Risk Kadranı</b><span class="mut sm">0 düşük · 10 yüksek</span></div><div style="text-align:center"><svg viewBox="0 0 220 124" style="width:100%;max-width:300px;height:auto">${arc(0, 0.34, '#10b981')}${arc(0.34, 0.67, '#f59e0b')}${arc(0.67, 1, '#ef4444')}<line x1="${cx}" y1="${cy}" x2="${n[0].toFixed(1)}" y2="${n[1].toFixed(1)}" stroke="var(--tx)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--tx)"/><text x="${cx - R - 2}" y="118" font-size="10" text-anchor="middle" style="fill:var(--mut)">Düşük</text><text x="${cx + R + 2}" y="118" font-size="10" text-anchor="middle" style="fill:var(--mut)">Yüksek</text></svg><div style="font-size:26px;font-weight:800;margin-top:-4px">${v.toFixed(1).replace('.', ',')}<span class="mut" style="font-size:14px"> / 10</span></div><div style="font-weight:700;color:${col}">${lab}</div></div>${anlzB('Kadran; oynaklık, tek hisse yoğunluğu ve geçmiş en derin düşüşün ortalamasıdır (' + note + '). Geçmişe dayalı ölçümdür, tahmin değildir.')}</div>`;
+}
+
+function sectorHeatHTML(rows) {
+  const tot = rows.reduce((a, r) => a + r.val, 0);
+  if (!(tot > 0)) return '';
+  const g = {};
+  for (const r of rows) {
+    const k = (meta[r.sym] && meta[r.sym].sec) || 'Belirtilmemiş';
+    (g[k] ??= { name: k, val: 0, d: 0, base: 0, kids: [] });
+    g[k].val += r.val;
+    if (r.dtry != null) {
+      g[k].d += r.dtry;
+      g[k].base += r.val - r.dtry;
+    }
+    g[k].kids.push(r);
+  }
+  const secs = Object.values(g).sort((a, b) => b.val - a.val);
+  secs.forEach(x => {
+    x.ch = x.base > 0 ? (x.d / x.base) * 100 : null;
+  });
+  const rects = tmSplit(secs, 0, 0, 100, 100);
+  const body = rects
+    .map(rc => {
+      const sx = rc.r,
+        [bg, fg] = heatBg(sx.ch);
+      const ks = tmSplit(
+        sx.kids.slice().sort((a, b) => b.val - a.val),
+        0,
+        0,
+        100,
+        100
+      );
+      return `<div class="sct" style="left:${rc.x}%;top:${rc.y}%;width:${rc.w}%;height:${rc.h}%"><div class="sch" style="background:${bg};color:${fg}">${esc(sx.name)} · ${sx.ch != null ? pct(sx.ch) : '—'}</div><div class="scb">${ks
+        .map(k => {
+          const [b2, f2] = heatBg(k.r.day);
+          return `<div data-ts="${esc(k.r.sym)}" style="left:${k.x}%;top:${k.y}%;width:${k.w}%;height:${k.h}%;background:${b2};color:${f2}"><b>${esc(k.r.sym)}</b><span>${k.r.day != null ? pct(k.r.day) : '—'}</span></div>`;
+        })
+        .join('')}</div></div>`;
+    })
+    .join('');
+  const ok = secs.filter(x => x.ch != null),
+    best = ok.slice().sort((a, b) => b.ch - a.ch)[0],
+    worst = ok.slice().sort((a, b) => a.ch - b.ch)[0],
+    nos = g['Belirtilmemiş'];
+  let t = '';
+  if (best) t += `Bugün en güçlü sektör ${esc(best.name)} (${pct(best.ch)}).`;
+  if (worst && worst !== best) t += ` En zayıf sektör ${esc(worst.name)} (${pct(worst.ch)}).`;
+  if (secs[0]) t += ` Portföyün %${Math.round((secs[0].val / tot) * 100)}'i ${esc(secs[0].name)} sektöründe.`;
+  if (nos && nos.val / tot > 0.3)
+    t += ' Sektörü girilmemiş hisseler çok; hisse kartından sektör girersen harita netleşir.';
+  return `<div class="card"><div class="row"><b>🏭 Sektör Isı Haritası</b><span class="mut sm">alan = pay · renk = günlük değişim</span></div><div class="tms">${body}</div>${anlzB(t)}</div>`;
+}
+
+function cumHTML() {
+  const sm = summary(),
+    ph = (() => {
+      try {
+        return portHist();
+      } catch (e) {
+        return null;
+      }
+    })();
+  if (!sm.nOpen) return '';
+  const RL = { 30: '1 Ay', 90: '3 Ay', 180: '6 Ay', 365: '1 Yıl', 0: 'Tümü' },
+    tp = sm.bought ? (sm.tot / sm.bought) * 100 : 0;
+  let per = '';
+  if (ph && ph.length > 5) {
+    const last = ph[ph.length - 1],
+      ret = days => {
+        const t0 = last.t - days * 864e5,
+          a = ph.find(x => x.t >= t0 && x.i > 0);
+        return a && a !== last ? (last.i / a.i - 1) * 100 : null;
+      },
+      mo = new Date(),
+      m0 = +new Date(mo.getFullYear(), mo.getMonth(), 1),
+      y0 = +new Date(mo.getFullYear(), 0, 1),
+      from = t => {
+        const a = ph.find(x => x.t >= t && x.i > 0);
+        return a && a !== last ? (last.i / a.i - 1) * 100 : null;
+      };
+    let pk = -Infinity,
+      dd = 0;
+    for (const x of ph) {
+      if (x.i > pk) pk = x.i;
+      if (pk > 0) dd = Math.max(dd, (pk - x.i) / pk);
+    }
+    const it = (n, v) =>
+      `<div class="row sm" style="padding:6px 10px;border-radius:10px;background:var(--fill)"><span>${n}</span><b class="${v == null ? 'mut' : cls(v)}">${v == null ? '—' : pct(v)}</b></div>`;
+    per = `<div class="g2" style="margin-top:10px;gap:8px">${it('Son 30 Gün', ret(30))}${it('Son 90 Gün', ret(90))}${it('Son 6 Ay', ret(180))}${it('Maksimum Düşüş', dd > 0 ? -dd * 100 : null)}${it('Bu Ay', from(m0))}${it('Bu Yıl', from(y0))}</div><div class="mut sm" style="margin-top:6px">Dönemsel getiriler geçmiş fiyatlardan hesaplanır; alım-satım ve nakit hareketleri getiriyi bozmaz. Yalnız fiyat geçmişi olan pozisyonlar dahildir.</div>`;
+  }
+  return `<div class="card"><b>Kümülatif Getiri Özeti</b><div class="row" style="align-items:flex-end;margin-top:6px"><div><div style="font-size:28px;font-weight:800">${hide ? '••••••' : D(sm.val, 'TRY')}</div><div class="mut sm">Toplam Değer</div></div><div class="r"><b class="${cls(sm.tot)}">${SD(sm.tot, 'TRY')}</b><div class="${cls(sm.tot)} sm">${pct(tp)}</div></div></div><div class="g2" style="margin-top:10px"><div><div class="mut sm">Maliyet</div><b>${D(sm.cost, 'TRY')}</b></div><div class="r"><div class="mut sm">Zaman Aralığı</div><b>${RL[rng] || ''}</b></div></div>${per}</div>`;
+}
+
 function renderRisk() {
   riskFetch();
   const h = healthCalc();
   let out = '';
+  try {
+    out += riskGauge(h, riskCalc());
+  } catch (e) {}
   if (!h) out += '<div class="card empty">Puanlama için en az bir açık konum gerekiyor.</div>';
   else {
     const ring = `<div class="hsk" style="background:conic-gradient(${h.sc >= 70 ? '#10b981' : h.sc >= 45 ? '#f59e0b' : '#ef4444'} 0 ${h.sc * 3.6}deg,rgba(128,132,180,.25) ${h.sc * 3.6}deg 360deg)"><div><b>${h.sc}</b><small>/100</small></div></div>`;
@@ -8072,6 +8290,9 @@ function chartVisible() {
 }
 
 function renderChart() {
+  try {
+    $('cumBox').innerHTML = cumHTML();
+  } catch (e) {}
   document
     .querySelectorAll('#rng button')
     .forEach(b => b.classList.toggle('on', +b.dataset.r === rng));
@@ -11057,7 +11278,7 @@ function msCard(r) {
     ex = (m.q50 / r.pr - 1) * 100,
     o = MS.open === r.s,
     nm = esc(r.s.replace(/\.IS$/, '').replace(/-USD$/, ''));
-  return `<div class="card msc" data-k="${esc(r.s)}" style="padding:10px 12px;cursor:pointer"><div class="row"><div><b>${nm}</b> <b>${esc(r.tg)}</b> <b>${fmt(r.pr)}</b> <b>${pct(r.chg)}</b></div><b style="color:#10b981">%${Math.round(m.pT * 100)}</b></div>
+  return `<div class="card msc" data-k="${esc(r.s)}" style="padding:10px 12px;cursor:pointer"><div class="row" style="gap:8px"><div style="min-width:0"><b>${nm}</b> <span class="mk">${esc(r.tg)}</span><div class="sm"><b>${fmt(r.pr)}</b> <b class="${cls(r.chg)}">${pct(r.chg)}</b></div></div>${spkSvg(r.sp)}<div class="r" style="flex:none"><b style="color:#10b981;font-size:17px">%${Math.round(m.pT * 100)}</b><div class="mut sm" style="font-size:10.5px">hedef ihtimali</div></div></div>
 <div class="msd" style="display:${o ? 'block' : 'none'};margin-top:8px;font-size:14px;line-height:1.65">
 <div>Hedef fiyata varma oranı: <b>%${Math.round(m.pT * 100)}</b></div><div>Önce stopa değme oranı: <b>%${Math.round(m.pS * 100)}</b></div><div>İkisine de varmadan vade bitme ihtimali: <b>%${Math.round(m.pN * 100)}</b></div>
 <div>Tahmin: <b>${pct(ex)} ${ex >= 0 ? 'yükselme' : 'düşüş'} beklentisi</b> (${SIMC.H} gün)</div>
@@ -11204,6 +11425,7 @@ function renderSim() {
       sg: tags,
       pr: r.p,
       chg: pv > 0 ? (r.p / pv - 1) * 100 : 0,
+      sp: r.H.c.slice(-30),
       m,
       b: tags.length ? backSig(r.H, SIMC, tags) : null
     });
@@ -11454,6 +11676,7 @@ async function msRun() {
                 sc: sig.length * 2 + (m50 && c[L] > m50 ? 1 : 0),
                 pr,
                 chg: (c[L] / c[L - 1] - 1) * 100,
+                sp: c.slice(-30).map(v => +v.toFixed(4)),
                 dv: pr * vol
               });
             }
@@ -12294,10 +12517,10 @@ $('lpin').addEventListener('input', () => {
     FP = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 8.5a8.5 8.5 0 0 1 12 0"/><path d="M7.5 11a6 6 0 0 1 9 0"/><path d="M9.6 13.4a3.1 3.1 0 0 1 4.8 0v3.3"/><path d="M8.2 15.8c.2 1.7.7 3.2 1.4 4.4"/><path d="M15.8 15.8c-.2 1.7-.7 3.2-1.4 4.4"/><path d="M4.9 11.7c-.5 1.5-.8 3.1-.8 4.8 0 1.5.2 3 .6 4.3"/><path d="M19.1 11.7c.5 1.5.8 3.1.8 4.8 0 1.5-.2 3-.6 4.3"/><path d="M12 16.9v3.6"/></svg>',
     BK = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z"/><path d="m14 10 4 4"/><path d="m18 10-4 4"/></svg>';
   if (!pad) return;
-  pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del']
+  pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok']
     .map(k =>
-      k === 'bio'
-        ? '<button type="button" class="lkk lkf" data-k="bio" aria-label="Parmak izi">' + FP + '</button>'
+      k === 'ok'
+        ? '<button type="button" class="lkk lkf lkok" data-k="ok" aria-label="Aç"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>'
         : k === 'del'
           ? '<button type="button" class="lkk lkf" data-k="del" aria-label="Sil">' + BK + '</button>'
           : '<button type="button" class="lkk" data-k="' + k + '">' + k + '</button>'
@@ -12325,6 +12548,10 @@ $('lpin').addEventListener('input', () => {
     if (!b) return;
     const k = b.dataset.k,
       l = $('lpin');
+    if (k === 'ok') {
+      if (!pinCool()) tryUnlock();
+      return;
+    }
     if (k === 'bio') {
       if (pinCool()) return;
       sayYaz('portfoy_bio_n', 0);
@@ -12571,6 +12798,21 @@ function setTheme(v) {
     .querySelectorAll('#themeSeg button')
     .forEach(b => b.classList.toggle('on', (b.dataset.t || '') === (v || '')));
 }
+
+(function () {
+  const sw = $('bioSw'),
+    sel = $('bioSel');
+  if (!sw || !sel) return;
+  sw.addEventListener('change', () => {
+    sel.value = sw.checked ? '1' : '0';
+    sel.dispatchEvent(new Event('change'));
+  });
+  setInterval(() => {
+    sw.checked = sel.value === '1';
+    const o = [...sel.options].find(x => x.value === '1');
+    sw.disabled = !!(o && o.disabled);
+  }, 400);
+})();
 
 function setFs(v) {
   v = v || 's';
