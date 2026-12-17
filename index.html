@@ -1454,10 +1454,30 @@ th{color:var(--mut);font-weight:600}
 #lock.rec #lkpad,#lock.rec #lkdots{display:none}
 #bioMark{position:relative;inset:auto;margin:22px auto auto}
 #lock:has(#bioMark.on) .lkcard{display:none}
+
+/* v69: yazı boyutu + kilit ekranı sığdırma */
+html{--fs:.85}
+html[data-fs="m"]{--fs:.92}
+html[data-fs="l"]{--fs:1}
+body{zoom:var(--fs)}
+#lock{overflow:hidden;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(14px + env(safe-area-inset-bottom,0px))}
+#lock .lkhead{margin-top:auto}
+@media (max-height:780px){
+#lklogo{width:60px;height:60px;border-radius:16px}.lkt{font-size:24px;margin-top:8px}
+.lkwel{margin-top:16px}.lkh{font-size:26px}.lks{font-size:14px;margin-top:4px}
+.lkcard{margin-top:12px}#lkdots{margin:2px 0 16px}
+#lkpad{grid-template-columns:repeat(3,58px);gap:10px 20px}.lkk{width:58px;height:58px;font-size:23px}
+#lgo{margin-top:14px;height:46px;font-size:17px}}
+@media (max-height:640px){
+#lklogo{width:44px;height:44px}.lkt{font-size:19px}.lkwel{margin-top:8px}.lkh{font-size:21px}
+#lkpad{grid-template-columns:repeat(3,48px);gap:7px 16px}.lkk{width:48px;height:48px;font-size:20px}
+#lkdots{margin:0 0 10px}#lgo{margin-top:8px;height:40px}}
 </style><script>
 try {
   var _t = localStorage.getItem('portfoy_theme');
   if (_t) document.documentElement.setAttribute('data-theme', _t);
+  var _f = localStorage.getItem('portfoy_fs');
+  if (_f) document.documentElement.setAttribute('data-fs', _f);
   if (
     localStorage.getItem('portfoy_pin') &&
     (!sessionStorage.getItem('portfoy_sess') ||
@@ -1792,8 +1812,8 @@ try {
 </section>
 
 <section class="tab" id="t-bak">
- <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v68</span></div>
- <div class="card set"><div class="sl"><span>Tema</span><div class="chp" id="themeSeg"><button data-t="light">Açık</button><button data-t="dark">Koyu</button><button data-t="" class="on">Sistem</button></div></div></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v69</span></div>
+ <div class="card set"><div class="sl"><span>Tema</span><div class="chp" id="themeSeg"><button data-t="light">Açık</button><button data-t="dark">Koyu</button><button data-t="" class="on">Sistem</button></div></div><div class="sl"><span>Yazı boyutu</span><div class="chp" id="fsSeg"><button data-f="s" class="on">Küçük</button><button data-f="m">Orta</button><button data-f="l">Büyük</button></div></div></div>
  <h3>Güvenlik</h3>
  <div class="card set">
   <div class="sl"><span>PIN Kilidi</span><b id="pinState" class="mut">Kapalı</b></div>
@@ -12552,6 +12572,18 @@ function setTheme(v) {
     .forEach(b => b.classList.toggle('on', (b.dataset.t || '') === (v || '')));
 }
 
+function setFs(v) {
+  v = v || 's';
+  _ss('portfoy_fs', v);
+  document.documentElement.setAttribute('data-fs', v);
+  document
+    .querySelectorAll('#fsSeg button')
+    .forEach(b => b.classList.toggle('on', b.dataset.f === v));
+}
+$('fsSeg').addEventListener('click', e => {
+  if (e.target.dataset && e.target.dataset.f) setFs(e.target.dataset.f);
+});
+
 $('themeSeg').addEventListener('click', e => {
   if (e.target.dataset && e.target.dataset.t != null) setTheme(e.target.dataset.t);
 });
@@ -12703,6 +12735,7 @@ document.addEventListener('visibilitychange', () => {
   initSync();
   updatePinUI();
   setTheme(_ls('portfoy_theme', ''));
+  setFs(_ls('portfoy_fs', 's'));
   showLast();
   try {
     $('sheet').value = localStorage.getItem(SK) || '';
