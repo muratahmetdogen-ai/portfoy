@@ -1513,6 +1513,26 @@ nav button.on span{filter:none}
 :root:not([data-theme]) #lockbg img{display:none}
 }
 .lkk.lkok,:root[data-theme] .lkk.lkok,:root:not([data-theme]) .lkk.lkok{color:#22c55e!important}
+/* v73 */
+.mt .tile .mnm::before{content:none!important;display:none!important}
+.mnm{display:flex;align-items:center;gap:7px;min-width:0}
+.mnt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1}
+.mi{width:20px;height:20px;flex:none;border-radius:50%;display:block}
+.mhd{align-items:center;min-height:22px}
+.mhd .mop,.mhd .mpre,.mhd .mcl{top:11px;bottom:auto;right:10px}
+.mvr{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin-top:7px}
+.mt .tile .mvr b{display:inline;margin:0;font-size:15px}
+.mvr .chg{font-style:normal;font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:6px}
+.mvr .chg.up{background:rgba(10,155,94,.15)}.mvr .chg.dn{background:rgba(224,68,58,.15)}
+#rng{display:none}
+.rsel{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--fill);border:1px solid var(--bd)}
+.rsel button{flex:1;padding:7px 0;border-radius:9px;background:none;border:0;box-shadow:none;color:var(--mut);font-size:12px;font-weight:700;width:auto}
+.rsel button.on{background:#2563eb;color:#fff}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.ctip{position:absolute;top:4px;z-index:3;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:6px 9px;font-size:11.5px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.18);white-space:nowrap}
+.ctip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.dsr{padding:9px 10px;border-radius:12px;margin:2px 0;cursor:pointer;border:1px solid transparent}
+.dsr.on{background:var(--fill);border-color:var(--cb)}
 /* v72: sektör haritası + ayarlar */
 .tms{position:relative;height:360px;margin-top:8px;border-radius:12px;overflow:hidden}
 .tms .sct{position:absolute;padding:1.5px;box-sizing:border-box;display:flex;flex-direction:column}
@@ -1888,7 +1908,7 @@ try {
 </section>
 
 <section class="tab" id="t-bak">
- <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v72</span></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v73</span></div>
  <div class="card set"><div class="sl"><span>Tema</span><div class="chp" id="themeSeg"><button data-t="light">Açık</button><button data-t="dark">Koyu</button><button data-t="" class="on">Sistem</button></div></div><div class="sl"><span>Yazı boyutu</span><div class="chp" id="fsSeg"><button data-f="s" class="on">Küçük</button><button data-f="m">Orta</button><button data-f="l">Büyük</button></div></div></div>
  <h3>Güvenlik</h3>
  <div class="card set">
@@ -4232,6 +4252,45 @@ setInterval(() => {
   } catch (e) {}
 }, 60000);
 
+
+function mkIcon(k) {
+  const W = (b, extra) =>
+      `<svg class="mi" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`,
+    T = (bg, ch) =>
+      W(
+        `<circle cx="12" cy="12" r="12" fill="${bg}"/><text x="12" y="16.6" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${ch}</text>`
+      ),
+    bar = (d) =>
+      `<path d="${d}" fill="url(#gbar)" stroke="#a87a1c" stroke-width=".6" stroke-linejoin="round"/>`;
+  if (k === 'MK_BIST100')
+    return W(
+      '<rect width="24" height="24" fill="#e30a17"/><circle cx="10" cy="12" r="5" fill="#fff"/><circle cx="11.6" cy="12" r="4" fill="#e30a17"/><polygon points="15.2,9.4 15.9,11.3 17.9,11.4 16.3,12.6 16.9,14.5 15.2,13.4 13.5,14.5 14.1,12.6 12.5,11.4 14.5,11.3" fill="#fff"/>'
+    );
+  if (k === 'MK_NDX100' || k === 'MK_DJIA' || k === 'MK_SP500') {
+    let r = '<rect width="24" height="24" fill="#fff"/>';
+    for (let i = 0; i < 7; i++)
+      r += `<rect y="${(i * 24 * 2) / 13}" width="24" height="${24 / 13}" fill="#b22234"/>`;
+    r += '<rect width="11" height="13" fill="#3c3b6e"/>';
+    for (let a = 0; a < 3; a++)
+      for (let b = 0; b < 3; b++) r += `<circle cx="${2.2 + b * 3.2}" cy="${2.4 + a * 3.6}" r=".7" fill="#fff"/>`;
+    return W(r);
+  }
+  if (k === 'MK_DAX')
+    return W(
+      '<rect width="24" height="8" fill="#000"/><rect y="8" width="24" height="8" fill="#dd0000"/><rect y="16" width="24" height="8" fill="#ffce00"/>'
+    );
+  if (k === 'MK_AEX')
+    return W(
+      '<rect width="24" height="8" fill="#ae1c28"/><rect y="8" width="24" height="8" fill="#fff"/><rect y="16" width="24" height="8" fill="#21468b"/>'
+    );
+  if (k === 'FX_USD') return T('#2fb36b', '$');
+  if (k === 'FX_EUR') return T('#3f64e0', '€');
+  if (k === 'MK_BTC') return T('#f7931a', '₿');
+  if (k === 'MK_GRAM' || k === 'MK_ONS')
+    return `<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" style="border-radius:0"><defs><linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe596"/><stop offset="1" stop-color="#c8902c"/></linearGradient></defs>${bar('M7,12 L9,6.5 H15 L17,12Z')}${bar('M1.8,19.5 L4.3,13 H11.4 L13.8,19.5Z')}${bar('M10.2,19.5 L12.6,13 H19.7 L22.2,19.5Z')}</svg>`;
+  return '';
+}
+
 function renderMkt() {
   const l = lastInfo(),
     T = [
@@ -4275,7 +4334,7 @@ function renderMkt() {
                 ? `<i class="mpre" title="${st.msg}"></i>`
                 : `<span class="mcl" title="${st.msg}">🌙</span>`;
         const tc = ch == null ? 'tf' : ch > 0.05 ? 'tu' : ch < -0.05 ? 'td' : 'tf';
-        return `<div class="tile ${tc}" data-mk="${k}"><small class="mhd"><span class="mnm">${n}</span>${cc ? `<span class="mcc c${cc}">${cc}</span>` : ''}${sti}</small><b>${p ? fmt(p.price) + (u ? ' ' + u : '') : '—'}</b>${ch != null ? `<i class="chg ${cls(ch)}">${pct(ch)}</i>` : ''}</div>`;
+        return `<div class="tile ${tc}" data-mk="${k}"><small class="mhd"><span class="mnm">${mkIcon(k)}<span class="mnt">${n}</span></span>${sti}</small><div class="mvr"><b>${p ? fmt(p.price) + (u ? ' ' + u : '') : '—'}</b>${ch != null ? `<i class="chg ${cls(ch)}">${pct(ch)}</i>` : ''}</div></div>`;
       }
     ).join('')}</div>`;
 }
@@ -7987,34 +8046,151 @@ function cumHTML() {
       }
     })();
   if (!sm.nOpen) return '';
-  const RL = { 30: '1 Ay', 90: '3 Ay', 180: '6 Ay', 365: '1 Yıl', 0: 'Tümü' },
-    tp = sm.bought ? (sm.tot / sm.bought) * 100 : 0;
-  let per = '';
+  const RS = [
+      [7, '1H'],
+      [30, '1A'],
+      [90, '3A'],
+      [180, '6A'],
+      [-1, 'YTD'],
+      [365, '1Y'],
+      [0, 'Tümü']
+    ],
+    RL = { 7: '1 Hafta', 30: '1 Ay', 90: '3 Ay', 180: '6 Ay', 365: '1 Yıl', 0: 'Tümü', '-1': 'Yıl Başından' },
+    tp = sm.bought ? (sm.tot / sm.bought) * 100 : 0,
+    sel = `<div class="rsel">${RS.map(([v, n]) => `<button type="button" data-cr="${v}" class="${v === rng ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  let pr = null,
+    per = '';
   if (ph && ph.length > 5) {
     const last = ph[ph.length - 1],
-      ret = days => {
-        const t0 = last.t - days * 864e5,
-          a = ph.find(x => x.t >= t0 && x.i > 0);
+      win = ph.filter(x => x.t >= sinceOf(rng) && x.i > 0),
+      f0 = win[0];
+    if (f0 && f0 !== last) {
+      const ret = (last.i / f0.i - 1) * 100;
+      let pk = -Infinity,
+        dd = 0;
+      for (const x of win) {
+        if (x.i > pk) pk = x.i;
+        if (pk > 0) dd = Math.max(dd, (pk - x.i) / pk);
+      }
+      pr = { ret, tl: f0.v * (last.i / f0.i - 1), dd: dd * 100 };
+    }
+    const rr = days => {
+        const a = ph.find(x => x.t >= last.t - days * 864e5 && x.i > 0);
+        return a && a !== last ? (last.i / a.i - 1) * 100 : null;
+      },
+      fr = t => {
+        const a = ph.find(x => x.t >= t && x.i > 0);
         return a && a !== last ? (last.i / a.i - 1) * 100 : null;
       },
       mo = new Date(),
-      m0 = +new Date(mo.getFullYear(), mo.getMonth(), 1),
-      y0 = +new Date(mo.getFullYear(), 0, 1),
-      from = t => {
-        const a = ph.find(x => x.t >= t && x.i > 0);
-        return a && a !== last ? (last.i / a.i - 1) * 100 : null;
-      };
-    let pk = -Infinity,
-      dd = 0;
-    for (const x of ph) {
-      if (x.i > pk) pk = x.i;
-      if (pk > 0) dd = Math.max(dd, (pk - x.i) / pk);
-    }
-    const it = (n, v) =>
-      `<div class="row sm" style="padding:6px 10px;border-radius:10px;background:var(--fill)"><span>${n}</span><b class="${v == null ? 'mut' : cls(v)}">${v == null ? '—' : pct(v)}</b></div>`;
-    per = `<div class="g2" style="margin-top:10px;gap:8px">${it('Son 30 Gün', ret(30))}${it('Son 90 Gün', ret(90))}${it('Son 6 Ay', ret(180))}${it('Maksimum Düşüş', dd > 0 ? -dd * 100 : null)}${it('Bu Ay', from(m0))}${it('Bu Yıl', from(y0))}</div><div class="mut sm" style="margin-top:6px">Dönemsel getiriler geçmiş fiyatlardan hesaplanır; alım-satım ve nakit hareketleri getiriyi bozmaz. Yalnız fiyat geçmişi olan pozisyonlar dahildir.</div>`;
+      it = (n, v) =>
+        `<div class="row sm" style="padding:7px 10px;border-radius:10px;background:var(--fill)"><span>${n}</span><b class="${v == null ? 'mut' : cls(v)}">${v == null ? '—' : pct(v)}</b></div>`;
+    per = `<div style="margin-top:12px"><b class="sm">Dönemsel Getiriler</b></div><div class="g2" style="margin-top:8px;gap:8px">${it('Son 30 Gün', rr(30))}${it('Son 90 Gün', rr(90))}${it('Son 6 Ay', rr(180))}${it('Bu Yıl', fr(+new Date(mo.getFullYear(), 0, 1)))}</div><div class="mut sm" style="margin-top:6px">Getiriler geçmiş fiyatlardan hesaplanır; alım-satım ve nakit hareketleri getiriyi bozmaz. Yalnız fiyat geçmişi olan pozisyonlar dahildir.</div>`;
   }
-  return `<div class="card"><b>Kümülatif Getiri Özeti</b><div class="row" style="align-items:flex-end;margin-top:6px"><div><div style="font-size:28px;font-weight:800">${hide ? '••••••' : D(sm.val, 'TRY')}</div><div class="mut sm">Toplam Değer</div></div><div class="r"><b class="${cls(sm.tot)}">${SD(sm.tot, 'TRY')}</b><div class="${cls(sm.tot)} sm">${pct(tp)}</div></div></div><div class="g2" style="margin-top:10px"><div><div class="mut sm">Maliyet</div><b>${D(sm.cost, 'TRY')}</b></div><div class="r"><div class="mut sm">Zaman Aralığı</div><b>${RL[rng] || ''}</b></div></div>${per}</div>`;
+  return `<div class="card"><b>Kümülatif Getiri Özeti</b><div class="row" style="align-items:flex-end;margin:6px 0 8px"><div><div style="font-size:28px;font-weight:800">${hide ? '••••••' : D(sm.val, 'TRY')}</div><div class="mut sm">Toplam Değer</div></div><div class="r">${pr ? `<b class="${cls(pr.ret)}" style="font-size:17px">${pct(pr.ret)}</b><div class="${cls(pr.ret)} sm">≈ ${hide ? '••••' : SD(pr.tl, 'TRY')} · ${RL[rng] || ''}</div>` : '<span class="mut sm">dönem verisi yok</span>'}</div></div>${sel}<div class="g3" style="margin-top:12px"><div><div class="mut sm">Maliyet</div><b>${hide ? '••••' : D(sm.cost, 'TRY')}</b></div><div><div class="mut sm">Toplam K/Z</div><b class="${cls(sm.tot)}">${hide ? '••••' : SD(sm.tot, 'TRY')}</b><div class="${cls(sm.tot)} sm">${pct(tp)}</div></div><div class="r"><div class="mut sm">${pr ? 'Dönem Düşüşü' : 'Zaman Aralığı'}</div><b class="${pr ? 'dn' : ''}">${pr ? '−%' + fmt(pr.dd) : RL[rng] || ''}</b></div></div>${per}</div>`;
+}
+
+function chartPlus(host, series, yfmt, w, h) {
+  w = w || 340;
+  h = h || 220;
+  const all = series.flatMap(s => s.pts);
+  if (all.length < 2) {
+    host.innerHTML = '';
+    return false;
+  }
+  const L = 6,
+    Rg = w - 50,
+    T = 12,
+    B = h - 24,
+    t0 = Math.min(...all.map(p => p.t)),
+    t1 = Math.max(...all.map(p => p.t)),
+    vs = all.map(p => p.v),
+    lo0 = Math.min(...vs),
+    hi0 = Math.max(...vs),
+    pad = (hi0 - lo0) * 0.14 || Math.abs(hi0) * 0.05 || 1,
+    lo = lo0 - pad,
+    hi = hi0 + pad,
+    X = t => L + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (Rg - L)),
+    Y = v => B - ((v - lo) / (hi - lo)) * (B - T),
+    main = series.find(s => s.main) || series[0];
+  let g = '';
+  for (let i = 0; i < 4; i++) {
+    const v = lo + ((hi - lo) * i) / 3,
+      y = Y(v);
+    g += `<line x1="${L}" x2="${Rg}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-dasharray="3 4" style="stroke:var(--bd)"/><text x="${Rg + 5}" y="${(y + 3).toFixed(1)}" font-size="9.5" style="fill:var(--mut)">${yfmt(v)}</text>`;
+  }
+  const span = (t1 - t0) / 864e5,
+    dl = t =>
+      span > 120
+        ? new Date(t).toLocaleDateString('tr-TR', { month: 'short' })
+        : new Date(t).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' });
+  let xl = '';
+  for (let i = 0; i < 5; i++) {
+    const t = t0 + ((t1 - t0) * i) / 4;
+    xl += `<text x="${X(t).toFixed(1)}" y="${h - 6}" font-size="9.5" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" style="fill:var(--mut)">${dl(t)}</text>`;
+  }
+  let body = '';
+  series.forEach(s => {
+    const p = s.step
+        ? s.pts.flatMap((q, i) => (i ? [{ t: q.t, v: s.pts[i - 1].v }, q] : [q]))
+        : s.pts,
+      pts = p.map(q => X(q.t).toFixed(1) + ',' + Y(q.v).toFixed(1)).join(' ');
+    if (s === main && p.length > 1)
+      body += `<polygon points="${X(p[0].t).toFixed(1)},${B} ${pts} ${X(p[p.length - 1].t).toFixed(1)},${B}" fill="url(#cpg)"/>`;
+    body += `<polyline fill="none" stroke-width="${s === main ? 2.6 : 1.8}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ' stroke-dasharray="5 4"' : ''} style="stroke:${s.c}" points="${pts}"/>`;
+    if (s.dots)
+      body += s.pts
+        .map(q => `<circle r="2.6" cx="${X(q.t).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" style="fill:${s.c}"/>`)
+        .join('');
+  });
+  const lp = main.pts[main.pts.length - 1];
+  body += `<circle cx="${X(lp.t).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="7" style="fill:${main.c}" opacity=".2"/><circle cx="${X(lp.t).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="3.6" style="fill:${main.c}" stroke="#fff" stroke-width="1.5"/>`;
+  host.style.position = 'relative';
+  host.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;touch-action:pan-y"><defs><linearGradient id="cpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${main.c}" stop-opacity=".32"/><stop offset="1" style="stop-color:${main.c}" stop-opacity="0"/></linearGradient></defs>${g}${xl}${body}<g class="cx" style="display:none"><line y1="${T}" y2="${B}" stroke-dasharray="3 3" style="stroke:var(--mut)"/><circle r="4.4" style="fill:${main.c}" stroke="#fff" stroke-width="1.6"/></g></svg><div class="ctip" style="display:none"></div>`;
+  const svg = host.querySelector('svg'),
+    cx = host.querySelector('.cx'),
+    tip = host.querySelector('.ctip'),
+    near = (pts, t) => {
+      let b = pts[0],
+        bd = Infinity;
+      for (const q of pts) {
+        const d = Math.abs(q.t - t);
+        if (d < bd) {
+          bd = d;
+          b = q;
+        }
+      }
+      return b;
+    },
+    mv = ev => {
+      const r = svg.getBoundingClientRect(),
+        px = ((ev.clientX - r.left) / r.width) * w,
+        t = t0 + ((Math.max(L, Math.min(Rg, px)) - L) / (Rg - L)) * (t1 - t0),
+        q = near(main.pts, t);
+      cx.style.display = '';
+      cx.querySelector('line').setAttribute('x1', X(q.t));
+      cx.querySelector('line').setAttribute('x2', X(q.t));
+      const c = cx.querySelector('circle');
+      c.setAttribute('cx', X(q.t));
+      c.setAttribute('cy', Y(q.v));
+      let html = `<span class="mut">${new Date(q.t).toLocaleDateString('tr-TR')}</span>`;
+      series.forEach(s => {
+        const o = s === main ? q : near(s.pts, q.t);
+        html += `<div><i style="background:${s.c}"></i>${esc(s.name || 'Değer')}: <b>${yfmt(o.v)}</b></div>`;
+      });
+      tip.innerHTML = html;
+      tip.style.display = 'block';
+      const lx = (X(q.t) / w) * r.width;
+      tip.style.left = Math.max(4, Math.min(r.width - tip.offsetWidth - 4, lx - tip.offsetWidth / 2)) + 'px';
+    },
+    hd = () => {
+      cx.style.display = 'none';
+      tip.style.display = 'none';
+    };
+  svg.addEventListener('pointermove', mv);
+  svg.addEventListener('pointerdown', mv);
+  svg.addEventListener('pointerleave', hd);
+  return true;
 }
 
 function renderRisk() {
@@ -8161,7 +8337,8 @@ const IXDEF = [
 const CHX = {},
   CHXMAP = { BI: 'MK_BIST100', GR: 'MK_GRAM', US: 'FX_USD', SP: 'MK_SP500' };
 
-const rngKey = r => (r === 30 ? '1A' : r === 90 ? '3A' : r === 180 ? '6A' : '1Y');
+const rngKey = r => (r === 7 ? 'H' : r === 30 ? '1A' : r === 90 ? '3A' : r === 180 ? '6A' : '1Y');
+const sinceOf = r => (r > 0 ? Date.now() - r * 864e5 : r === -1 ? +new Date(new Date().getFullYear(), 0, 1) : 0);
 
 function holdSeries() {
   const m = {};
@@ -8304,7 +8481,7 @@ function renderChart() {
   $('ixsel').innerHTML = IXDEF.map(
     ([k, n, c]) => `<button class="${ixsel[k] ? 'on' : ''}" data-ix="${k}">${n}</button>`
   ).join('');
-  const since = rng ? Date.now() - rng * 864e5 : 0,
+  const since = sinceOf(rng),
     T0 = x => +new Date(x.date + 'T00:00:00'),
     rr = rngKey(rng);
   let ph = null;
@@ -8369,9 +8546,13 @@ function renderChart() {
         });
       }
     });
-    $('chart').innerHTML =
-      lineSVG(ser, 340, 200, v => sg(v) + '%') ||
-      '<div class="empty">Karşılaştırma için fiyat geçmişi gerekiyor.<br>Ayarlar → Analiz Verilerini Güncelle ile indirebilirsin.</div>';
+    ser.forEach((x, i) => {
+      if (i === 0) x.main = true;
+      else x.dash = true;
+    });
+    if (!chartPlus($('chart'), ser, v => sg(v) + '%'))
+      $('chart').innerHTML =
+        '<div class="empty">Karşılaştırma için fiyat geçmişi gerekiyor.<br>Ayarlar → Analiz Verilerini Güncelle ile indirebilirsin.</div>';
     $('chleg').innerHTML = ser
       .map(s => `<span><i style="background:${s.c}"></i>${esc(s.name)}</span>`)
       .join('');
@@ -8394,11 +8575,17 @@ function renderChart() {
     );
     vl = 'Piyasa değeri (günlük kayıt)';
   }
-  const svg = lineSVG([
-    { pts: cs0, c: 'var(--mut)', step: true },
-    { pts: vs, c: 'var(--ac)', dots: vs.length < 40 }
-  ]);
-  $('chart').innerHTML = svg || '<div class="empty">Grafik için biraz veri gerekli.</div>';
+  if (
+    !chartPlus(
+      $('chart'),
+      [
+        { pts: cs0, c: 'var(--mut)', step: true, dash: true, name: 'Yatırılan' },
+        { pts: vs, c: 'var(--ac)', main: true, name: 'Değer', dots: vs.length < 25 }
+      ],
+      v => kfmt(v)
+    )
+  )
+    $('chart').innerHTML = '<div class="empty">Grafik için biraz veri gerekli.</div>';
   $('chleg').innerHTML =
     `<span><i style="background:var(--ac)"></i>${vl}</span><span><i style="background:var(--mut)"></i>Yatırılan (maliyet)</span>`;
   $('chnote').textContent =
@@ -8483,14 +8670,8 @@ function renderDist(open) {
   $('allocBox').style.display = open.length ? 'block' : 'none';
   $('allocBox').innerHTML =
     `<div class="row"><b>Dağılım Grafiği</b>${ic}</div><div class="chp" style="margin:10px 0">${['Hisse', 'Pazar', 'Sektör', 'Kurum', 'Para'].map(x => `<button class="dd ${x === distDim ? 'on' : ''}" data-d="${x}">${x}</button>`).join('')}</div>${distHTML(open, distDim)}`;
-  $('dsv').innerHTML =
-    `<div class="row" style="margin:0 2px 8px"><span class="mut sm">Seçili para biriminde gösterilir</span>${ic}</div>` +
-    ['Pazar', 'Hisse', 'Sektör', 'Kurum', 'Para']
-      .map(
-        d =>
-          `<div class="card"><b>${d === 'Para' ? 'Para birimine göre' : d + ' bazında'}</b><div style="margin-top:10px">${distHTML(open, d)}</div></div>`
-      )
-      .join('');
+  window.__LO = open;
+  $('dsv').innerHTML = dsHTML(open);
 }
 
 function repRows(all) {
@@ -12813,6 +12994,65 @@ function setTheme(v) {
     sw.disabled = !!(o && o.disabled);
   }, 400);
 })();
+
+
+const dsS = () => (window.__DS ||= { d: 'Hisse', i: -1 });
+
+function dsHTML(open) {
+  const S0 = dsS(),
+    { items, tot } = distData(open, S0.d);
+  if (S0.i >= items.length) S0.i = -1;
+  const tabs = ['Hisse', 'Pazar', 'Sektör', 'Kurum', 'Para']
+    .map(x => `<button type="button" class="${x === S0.d ? 'on' : ''}" data-dsd="${x}">${x}</button>`)
+    .join('');
+  if (!items.length || !tot)
+    return `<div class="card"><div class="chp" style="margin:0 0 10px">${tabs}</div><div class="mut sm">Veri yok</div></div>`;
+  const R = 40,
+    C = 2 * Math.PI * R;
+  let off = 0;
+  const segs = items
+      .map((it, i) => {
+        const len = (it.v / tot) * C,
+          on = S0.i === i,
+          dim = S0.i >= 0 && !on,
+          e = `<circle data-dsi="${i}" cx="60" cy="60" r="${R}" fill="none" stroke="${COL[i % COL.length]}" stroke-width="${on ? 21 : 16}" opacity="${dim ? 0.3 : 1}" stroke-dasharray="${Math.max(0, len - 0.8).toFixed(2)} ${(C - Math.max(0, len - 0.8)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" style="cursor:pointer;transition:stroke-width .15s,opacity .15s"/>`;
+        off += len;
+        return e;
+      })
+      .join(''),
+    sel = S0.i >= 0 ? items[S0.i] : null,
+    ctr = sel
+      ? `<text x="60" y="52" text-anchor="middle" font-size="7.5" style="fill:var(--mut)">${esc(sel.k.length > 14 ? sel.k.slice(0, 13) + '…' : sel.k)}</text><text x="60" y="66" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--tx)">%${fmt((sel.v / tot) * 100)}</text><text x="60" y="77" text-anchor="middle" font-size="6.5" style="fill:var(--mut)">${hide ? '••••' : D(sel.v, 'TRY')}</text>`
+      : `<text x="60" y="56" text-anchor="middle" font-size="9" style="fill:var(--mut)">${items.length} kalem</text><text x="60" y="70" text-anchor="middle" font-size="9.5" font-weight="800" style="fill:var(--tx)">${hide ? '••••' : D(tot, 'TRY')}</text>`;
+  const rows = items
+    .map((it, i) => {
+      const on = S0.i === i;
+      return `<div class="dsr${on ? ' on' : ''}" data-dsi="${i}"><div class="row sm"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:${COL[i % COL.length]}"></i>${esc(it.k)}</span><span><b>%${fmt((it.v / tot) * 100)}</b> · ${hide ? '••••' : D(it.v, 'TRY')}</span></div><div class="bar" style="margin:6px 0 0"><i style="width:${(it.v / tot) * 100}%;background:${COL[i % COL.length]}"></i></div></div>`;
+    })
+    .join('');
+  return `<div class="card"><div class="row"><b>Dağılım Grafiği</b><span class="mut sm">dilime ya da satıra dokun</span></div><div class="chp" style="margin:10px 0">${tabs}</div><div style="display:flex;justify-content:center"><svg viewBox="0 0 120 120" style="width:230px;height:230px"><g transform="rotate(-90 60 60)"><circle cx="60" cy="60" r="${R}" fill="none" style="stroke:var(--bd)" stroke-width="16"/>${segs}</g>${ctr}</svg></div><div style="margin-top:8px">${rows}</div></div>`;
+}
+
+$('dsv').addEventListener('click', e => {
+  const t = e.target.closest ? e.target.closest('[data-dsd],[data-dsi]') : null;
+  if (!t) return;
+  const S0 = dsS();
+  if (t.dataset.dsd) {
+    S0.d = t.dataset.dsd;
+    S0.i = -1;
+  } else {
+    const i = +t.dataset.dsi;
+    S0.i = S0.i === i ? -1 : i;
+  }
+  $('dsv').innerHTML = dsHTML(window.__LO || []);
+});
+
+$('cumBox').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('[data-cr]') : null;
+  if (!b) return;
+  rng = +b.dataset.cr;
+  renderChart();
+});
 
 function setFs(v) {
   v = v || 's';
