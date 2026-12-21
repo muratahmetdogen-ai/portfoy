@@ -1560,11 +1560,12 @@ nav button.on span{filter:none}
 .sw input:disabled+i{opacity:.4}
 #bioSel{display:none}
 #taTgl{border-radius:99px;padding:7px 18px;background:var(--fill);border:1px solid var(--cb);box-shadow:none;font-weight:700}
-/* v75: kök font-size ölçeği (zoom kaldırıldı) */
-html{font-size:15.5px}
-html[data-fs="s"]{font-size:14.5px}
-html[data-fs="m"]{font-size:15.5px}
-html[data-fs="l"]{font-size:16.5px}
+/* v75.1: kompakt kök ölçeği ve --sc çarpanı (zoom yok) */
+:root{--sc:1;font-size:14px}
+html{font-size:14px}
+html[data-fs="s"]{--sc:.90;font-size:13px}
+html[data-fs="m"]{--sc:1;font-size:14px}
+html[data-fs="l"]{--sc:1.12;font-size:15.5px}
 #lock{overflow:hidden;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(14px + env(safe-area-inset-bottom,0px))}
 #lock .lkhead{margin-top:auto}
 @media (max-height:780px){
@@ -3358,6 +3359,103 @@ nav#nav .nb{top:2px;left:calc(50% + 7px)}
 #pos .card[data-open]:focus-visible{outline:2px solid var(--navon);outline-offset:2px}
 /* Disable wrap on header badge */
 .badge#mode{white-space:nowrap;font-size:11.5px;padding:6px 10px}
+/* ===== v75.1 · Compact Fintech Density & Scale ===== */
+body{
+  font-size:calc(13.5px * var(--sc));
+  line-height:1.4;
+  padding:10px 12px calc(76px + env(safe-area-inset-bottom,0px));
+}
+/* Header */
+h1,h1.app-top{font-size:calc(17px * var(--sc));margin:2px 0 10px}
+h1 img{width:28px;height:28px;border-radius:8px!important}
+.top-ico{width:34px;height:34px}
+.badge#mode{font-size:calc(10.5px * var(--sc));padding:4px 8px}
+/* Hero card */
+.hero{border-radius:18px;padding:14px 14px 12px;margin-bottom:10px}
+.hero .l{font-size:calc(12.5px * var(--sc))}
+.hero .v{font-size:calc(27px * var(--sc));line-height:1.1;margin:6px 0 10px}
+.hero .v .cur{font-size:.62em}
+.hero .eye{width:32px;height:32px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.hero .hts,.hero .hnote{font-size:calc(10.5px * var(--sc))}
+.two,.stats{gap:7px}
+.two>div,.stats div{padding:8px 10px;border-radius:12px}
+.two .l,.stats span{font-size:calc(11px * var(--sc))}
+.two b,.stats b{font-size:calc(14px * var(--sc));margin-top:3px}
+.two small{font-size:calc(11px * var(--sc))}
+.hero details.hero-warn{margin-top:8px;padding:5px 9px;border-radius:10px}
+.hero details.hero-warn summary{font-size:calc(11.5px * var(--sc))}
+.hero details.hero-warn .hw-body{font-size:calc(11px * var(--sc))}
+.hero details.hero-warn .hw-body pre{font-size:calc(10.5px * var(--sc))}
+/* Compact cards */
+.card{border-radius:14px;padding:11px 12px;margin-bottom:8px}
+#pos .card[data-card]{padding:10px 12px;margin-bottom:7px;border-radius:14px}
+[data-card] .sym,.sym{font-size:calc(14.5px * var(--sc))}
+[data-card] .r{font-size:calc(13.5px * var(--sc))}
+.sm,.mut.sm{font-size:calc(11.5px * var(--sc))}
+.mk,.tg{font-size:calc(10px * var(--sc));padding:2px 6px}
+.qb{padding:4px 8px;font-size:calc(11px * var(--sc));min-height:26px;border-radius:9px}
+#goalStrip{padding:9px 12px;border-radius:14px;margin-bottom:8px;font-size:calc(12px * var(--sc))}
+.onb-card{padding:13px 13px;border-radius:16px}
+.onb-card h4{font-size:calc(14.5px * var(--sc))}
+.onb-step{padding:7px 10px;font-size:calc(12px * var(--sc))}
+/* Section titles, group headers & market strip */
+h3{margin:12px 2px 6px;font-size:calc(11px * var(--sc))}
+.grp>summary{padding:6px 4px}
+.grp .gt{font-size:calc(13.5px * var(--sc))}
+.grp .gt small{font-size:calc(11px * var(--sc))}
+.grp .gs{font-size:calc(11.5px * var(--sc))}
+.grp .gs b{font-size:calc(13.5px * var(--sc))}
+#mkt{margin:10px 0 8px}
+#mkt>.row b{font-size:calc(14px * var(--sc))}
+.mt{gap:6px}
+.mt>.tile{padding:8px 9px;border-radius:12px}
+.mt small,.mhd{font-size:calc(11px * var(--sc))}
+.mt .tile .mvr b,.mt b{font-size:calc(13px * var(--sc))}
+.chg,.mvr .chg{font-size:calc(10.5px * var(--sc));padding:1px 5px}
+/* Forms, buttons, pills */
+input,select,textarea{padding:8px 10px;font-size:calc(13px * var(--sc));border-radius:10px}
+label{font-size:calc(11.5px * var(--sc))}
+button{padding:8px 12px;font-size:calc(13px * var(--sc));border-radius:11px}
+.chp button,.seg button,.rng button{padding:5px 10px;font-size:calc(11.5px * var(--sc))}
+#anGrp{padding:3px;border-radius:12px;margin-bottom:6px}
+#anGrp button{padding:6px 4px;font-size:calc(11.5px * var(--sc));border-radius:9px}
+#seg.an-sub{gap:5px;margin-bottom:9px}
+#seg.an-sub button{padding:5px 6px;font-size:calc(11.5px * var(--sc))}
+#gndSeg{padding:3px;margin-bottom:9px}
+#gndSeg button{padding:6px 10px;font-size:calc(12px * var(--sc))}
+#fsSeg button,#cashModeSeg button{padding:6px 10px;font-size:calc(11.5px * var(--sc))}
+.cash-chk-lbl{font-size:calc(12.5px * var(--sc))!important}
+.fx-mkt-hint{font-size:calc(11px * var(--sc));padding:6px 9px}
+.tab-ref{padding:5px 10px;font-size:calc(11px * var(--sc))}
+/* Tables */
+table,.an-mtbl,.an-ptbl,.tat{font-size:calc(11.5px * var(--sc))}
+table th,table td,.an-mtbl th,.an-mtbl td,.an-ptbl th,.an-ptbl td,.tat td{padding:5px 6px}
+.tat tr.g td{font-size:calc(10.5px * var(--sc));padding-top:10px}
+/* Sub-module cards */
+.an-kpi,.dv-kpi,.gl-card,.al-item,.ai-box{padding:9px 11px;border-radius:13px}
+.an-kpi-l,.an-kpi-s{font-size:calc(10.5px * var(--sc))}
+.an-kpi-v,.dv-kpi .dv-kv{font-size:calc(17px * var(--sc))}
+.gl-title{font-size:calc(13.5px * var(--sc))}
+.dv-pill,.gl-badge,.ai-badge{font-size:calc(10px * var(--sc))}
+.ai-meta{font-size:calc(10.5px * var(--sc))}
+/* Compact bottom nav */
+nav#nav{padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px));gap:3px}
+nav#nav button{min-height:46px;padding:4px 2px 3px;font-size:10px;gap:2px}
+nav#nav button span{height:20px;margin-bottom:0}
+nav#nav button svg{width:17px;height:17px}
+nav#nav button.nav-act span{width:36px;height:24px;margin-bottom:0}
+/* Mobile 390px compact tweaks (keep non-overlapping card layout) */
+@media (max-width:480px){
+  #mkt>.row b{font-size:calc(14px * var(--sc))}
+  .mt>.tile{padding:7px 8px}
+  .mt .tile .mvr b{font-size:calc(12.5px * var(--sc))}
+  #anGrp button{font-size:calc(11px * var(--sc));padding:6px 3px}
+  .grp .gt{font-size:calc(13.5px * var(--sc))}
+  .grp .gt small{font-size:calc(11px * var(--sc))}
+  .grp .gs{font-size:calc(11px * var(--sc))}
+  .grp .gs b{font-size:calc(13.5px * var(--sc))}
+  [data-card] .sym{font-size:calc(14.5px * var(--sc))}
+}
 </style><script>
 try {
   var _t = localStorage.getItem('portfoy_theme');
