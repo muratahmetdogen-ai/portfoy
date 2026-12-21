@@ -7,6 +7,13 @@ on:
     paths:
       - index.html
       - sw.js
+      - package.json
+      - capacitor.config.json
+      - manifest.webmanifest
+      - icon-192.png
+      - icon-512.png
+      - icon-maskable-512.png
+      - .github/workflows/build-apk.yml
 
 permissions:
   contents: write
@@ -55,7 +62,7 @@ jobs:
       - name: Web dosyalarini hazirla
         run: |
           mkdir -p www
-          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png 70-kilit-kasa.png www/
+          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png www/
 
       - name: Android projesini hazirla
         run: |
@@ -73,6 +80,26 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q POST_NOTIFICATIONS $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' $M
           grep -n NOTIFICATIONS $M
+
+      - name: Android guvenlik ayarlarini ekle
+        run: |
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text(encoding='utf-8')
+          m = re.search(r'<application\b[^>]*>', s)
+          if not m:
+              raise SystemExit('HATA: <application> etiketi bulunamadi')
+          tag = m.group(0)
+          for attr in ('android:allowBackup', 'android:usesCleartextTraffic'):
+              if attr + '=' in tag:
+                  tag = re.sub(attr + r'="[^"]*"', attr + '="false"', tag)
+              else:
+                  tag = tag.replace('<application', '<application\n        ' + attr + '="false"', 1)
+          s = s[:m.start()] + tag + s[m.end():]
+          p.write_text(s, encoding='utf-8')
+          PY
+          grep -nE "allowBackup|usesCleartextTraffic" android/app/src/main/AndroidManifest.xml
 
       - name: Cuzdan ikonunu Android boyutlarina uygula
         run: |
@@ -107,20 +134,29 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - name: APK'yi anahtarimizla imzala ve parmak izini yaz
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
-          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey $APK
+          REL_DIR=android/app/build/outputs/apk/release
+          if [ -f "$REL_DIR/app-release-unsigned.apk" ]; then
+            SRC_APK="$REL_DIR/app-release-unsigned.apk"
+          elif [ -f "$REL_DIR/app-release.apk" ]; then
+            SRC_APK="$REL_DIR/app-release.apk"
+          else
+            echo "HATA: Release APK bulunamadi ($REL_DIR)"
+            ls -la "$REL_DIR" || true
+            exit 1
+          fi
+          ALIGNED_APK="$REL_DIR/app-release-aligned.apk"
+          $BT/zipalign -p -f 4 "$SRC_APK" "$ALIGNED_APK"
+          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out portfoy.apk "$ALIGNED_APK"
+          rm -f "$ALIGNED_APK"
           echo "== APK imzasi (her derlemede AYNI olmali) =="
-          $BT/apksigner verify --print-certs $APK | grep -i "SHA-256"
+          $BT/apksigner verify --print-certs portfoy.apk | grep -i "SHA-256"
           echo "== Anahtar dosyasi =="
           keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256"
-
-      - name: APK dosyasini hazirla
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk portfoy.apk
 
       - name: Release olarak yayinla
         uses: softprops/action-gh-release@v2
