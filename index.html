@@ -3456,6 +3456,23 @@ nav#nav button.nav-act span{width:36px;height:24px;margin-bottom:0}
   .grp .gs b{font-size:calc(13.5px * var(--sc))}
   [data-card] .sym{font-size:calc(14.5px * var(--sc))}
 }
+/* v76: yazı boyutu sadeleştirme */
+#kmode{margin:6px 0 10px;padding:3px;border-radius:14px}
+#kmode button{padding:8px 4px;font-size:calc(12px * var(--sc));border-radius:11px}
+.card .sym,.card.tile .sym,[data-card] .sym{font-size:calc(14px * var(--sc))}
+.card .r b,.card.tile .r b{font-size:calc(13.5px * var(--sc))}
+.card .r .sm,.card .r div{font-size:calc(11.5px * var(--sc))}
+.card .chips span{padding:3px 9px;font-size:calc(10.5px * var(--sc))}
+.card .mk{font-size:calc(9.5px * var(--sc))}
+.card .badge{font-size:calc(10px * var(--sc));padding:2px 7px}
+.card .mut.sm,.card .row.sm,.card .lot{font-size:calc(11.5px * var(--sc))}
+.dsr{padding:6px 8px}
+.dsr .row,.dsr .row.sm,.dsr .row span,.dsr .row b{font-size:calc(11.5px * var(--sc))}
+.dsr .row i{width:9px!important;height:9px!important;margin-right:6px!important}
+.dsr .bar{height:6px;margin-top:4px!important}
+.chg.z,.mvr .chg.z{background:var(--fill);color:var(--mut)}
+.mt>.tile .mvr{min-height:calc(19px * var(--sc) + 20px)}
+.mt>.tile{min-height:calc(66px * var(--sc))}
 </style><script>
 try {
   var _t = localStorage.getItem('portfoy_theme');
@@ -3829,12 +3846,10 @@ try {
 </section>
 
 <section class="tab" id="t-bak">
- <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v75</span></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v76</span></div>
  <div class="card set">
   <div class="sl"><span>Tema</span><div class="chp" id="themeSeg"><button data-t="light">Açık</button><button data-t="dark">Koyu</button><button data-t="" class="on">Sistem</button></div></div>
   <div class="sl"><span>Yazı boyutu</span><div class="chp" id="fsSeg"><button data-f="s">Küçük</button><button data-f="m" class="on">Orta</button><button data-f="l">Büyük</button></div></div>
-  <div class="sl"><span>Nakit takibi</span><div class="chp" id="cashModeSeg"><button type="button" data-cm="flex" class="on">Esnek</button><button type="button" data-cm="strict">Sıkı</button></div></div>
-  <div class="mut sm" id="cashModeNote" style="padding:8px 16px 14px;border-top:0">Esnek modda nakit bakiyesi 0 olsa bile alım işlemi engellenmez.</div>
  </div>
  <h3>Güvenlik</h3>
  <div class="card set">
@@ -5203,7 +5218,8 @@ async function getText(u, ms = 12000) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.text();
   } catch (e) {
-    dbg.push(
+    if (!(e.message === 'HTTP 404' && /finance\.yahoo\.com/.test(host(u))))
+      dbg.push(
       host(u) +
         ' → ' +
         (e.name === 'AbortError'
@@ -6079,7 +6095,10 @@ async function yAlias(sym, cur) {
   return null;
 }
 
+const YNF = {};
+
 async function yJSON(url, ms) {
+  if (YNF[url] && Date.now() - YNF[url] < 3 * 3600e3) throw new Error('HTTP 404');
   const start = IS_NATIVE ? 0 : HPX >= 0 && HPX < YTR.length ? HPX : 0;
   const order = [start, ...YTR.map((_, i) => i)].filter((v, i2, a) => a.indexOf(v) === i2);
   let lastErr = null;
@@ -6098,6 +6117,10 @@ async function yJSON(url, ms) {
       }
     } catch (e) {
       lastErr = e;
+      if (e && e.message === 'HTTP 404' && /finance\.yahoo\.com/.test(url)) {
+        YNF[url] = Date.now();
+        break;
+      }
     }
   }
   throw lastErr || new Error('tüm kaynaklar başarısız');
@@ -6743,8 +6766,8 @@ function renderMkt() {
               : st.st === 'a'
                 ? `<i class="mpre" title="${st.msg}"></i>`
                 : `<span class="mcl" title="${st.msg}">🌙</span>`;
-        const tc = ch == null ? 'tf' : ch > 0.05 ? 'tu' : ch < -0.05 ? 'td' : 'tf';
-        return `<div class="tile ${tc}" data-mk="${k}"><small class="mhd"><span class="mnm">${mkIcon(k)}<span class="mnt">${n}</span></span>${sti}</small><div class="mvr"><b>${p ? fmt(p.price) + (u ? ' ' + u : '') : '—'}</b>${ch != null ? `<i class="chg ${cls(ch)}">${pct(ch)}</i>` : ''}</div></div>`;
+        const tc = ch == null || ch === 0 ? 'tf' : ch > 0 ? 'tu' : 'td';
+        return `<div class="tile ${tc}" data-mk="${k}"><small class="mhd"><span class="mnm">${mkIcon(k)}<span class="mnt">${n}</span></span>${sti}</small><div class="mvr"><b>${p ? fmt(p.price) + (u ? ' ' + u : '') : '—'}</b>${ch != null ? `<i class="chg ${ch === 0 ? 'z' : cls(ch)}">${pct(ch)}</i>` : '<i class="chg z" style="visibility:hidden">+0,00%</i>'}</div></div>`;
       }
     ).join('')}</div>`;
 }
