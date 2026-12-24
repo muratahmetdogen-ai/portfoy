@@ -3473,6 +3473,14 @@ nav#nav button.nav-act span{width:36px;height:24px;margin-bottom:0}
 .chg.z,.mvr .chg.z{background:var(--fill);color:var(--mut)}
 .mt>.tile .mvr{min-height:calc(19px * var(--sc) + 20px)}
 .mt>.tile{min-height:calc(66px * var(--sc))}
+/* v77: ana sayfa dağılım yazıları */
+#allocBox .row.sm,#allocBox .row.sm span,#allocBox .row.sm b{font-size:calc(11px * var(--sc))!important;line-height:1.25}
+#allocBox .row.sm{padding:2px 0!important}
+#allocBox .bar{height:6px;margin:3px 0 8px}
+#allocBox>.row b{font-size:calc(13.5px * var(--sc))}
+#allocBox .chp button{padding:4px 10px;font-size:calc(11px * var(--sc))}
+#allocBox .row.sm i{width:8px!important;height:8px!important;margin-right:5px!important}
+#allocBox svg{max-width:130px;height:auto}
 </style><script>
 try {
   var _t = localStorage.getItem('portfoy_theme');
@@ -3846,7 +3854,7 @@ try {
 </section>
 
 <section class="tab" id="t-bak">
- <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v76</span></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="margin:0">Görünüm</h3><span id="appVer" class="mut sm">v77</span></div>
  <div class="card set">
   <div class="sl"><span>Tema</span><div class="chp" id="themeSeg"><button data-t="light">Açık</button><button data-t="dark">Koyu</button><button data-t="" class="on">Sistem</button></div></div>
   <div class="sl"><span>Yazı boyutu</span><div class="chp" id="fsSeg"><button data-f="s">Küçük</button><button data-f="m" class="on">Orta</button><button data-f="l">Büyük</button></div></div>
@@ -6421,7 +6429,7 @@ function render() {
         ? `<div class="hw-body" style="margin-top:8px">${HLH}</div>`
         : '';
   $('hero').innerHTML =
-    `<div class="hrow"><span class="l">Portföy Değeri</span><span class="hr"><small class="hts" id="hts">${heroTs()}</small><button class="eye" id="eye" aria-label="Göster/Gizle">${hide ? '🙈' : '👁'}</button></span></div>
+    `<div class="hrow"><span class="l">Portföy Değeri</span><span class="hr"><button class="eye" id="eye" aria-label="Göster/Gizle">${hide ? '🙈' : '👁'}</button></span></div>
  <div class="v" id="hv">${hide ? '••••••' : fmt(toD(sm.val, 'TRY'))}<span class="cur">${cs(dcur())}</span></div>
  <div class="two"><div class="${dv == null ? '' : dv >= 0 ? 'kp' : 'kn'}"><span class="l">24 Saatte K/Z</span>${dv == null ? '<b>—</b><small>veri yok</small>' : `<b class="${hc(dv)}">${SD(dv, 'TRY')}</b><small class="${hc(dv)}">${pct(dp)}</small>`}</div>
  <div class="${sm.tot >= 0 ? 'kp' : 'kn'}"><span class="l">Toplam K/Z</span><b class="${hc(sm.tot)}">${SD(sm.tot, 'TRY')}</b><small class="${hc(sm.tot)}">${pct(tp)}</small></div></div>
