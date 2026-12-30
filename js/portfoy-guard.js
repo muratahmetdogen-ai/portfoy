@@ -355,11 +355,21 @@
   // ---------------------------------------------------------------------------
   // 7. P1: XIRR ve Reel Getiri (TÜFE / USD / Altın) + CSV İçe Aktarım / A4 PDF
   // ---------------------------------------------------------------------------
-  function computeXIRR(cashflows) {
-    // cashflows: [{ date: "YYYY-MM-DD", amount: number }] (alış negatif, güncel değer pozitif)
+  function localISODate(d) {
+    const dt = d === undefined || d === null ? new Date() : (d instanceof Date ? d : new Date(d));
+    if (!Number.isFinite(dt.getTime())) return "";
+    return new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  function computeXIRRDecimal(cashflows) {
+    // cashflows: [{ date: "YYYY-MM-DD", amount: number }] veya [{ t: ms, v: number }]
     if (!Array.isArray(cashflows) || cashflows.length < 2) return null;
     const parsed = cashflows
-      .map((cf) => ({ t: new Date(cf.date + "T00:00:00").getTime(), a: Number(cf.amount) }))
+      .map((cf) => {
+        const t = cf.t !== undefined ? Number(cf.t) : new Date(String(cf.date) + "T00:00:00").getTime();
+        const a = cf.v !== undefined ? Number(cf.v) : Number(cf.amount);
+        return { t, a };
+      })
       .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.a) && x.a !== 0)
       .sort((x, y) => x.t - y.t);
     if (parsed.length < 2) return null;
@@ -368,24 +378,51 @@
     if (!hasPos || !hasNeg) return null;
 
     const t0 = parsed[0].t;
+    const tLast = parsed[parsed.length - 1].t;
     const dayMs = 86400000;
+    if (tLast - t0 < dayMs) return null;
+
     const npv = (r) => parsed.reduce((acc, x) => acc + x.a / Math.pow(1 + r, (x.t - t0) / (365 * dayMs)), 0);
     const dnpv = (r) => parsed.reduce((acc, x) => {
       const y = (x.t - t0) / (365 * dayMs);
       return acc - (y * x.a) / Math.pow(1 + r, y + 1);
     }, 0);
 
+    // 1) Newton-Raphson (hızlı yakınsama)
     let r = 0.15;
     for (let i = 0; i < 40; i++) {
       const f = npv(r);
+      if (Math.abs(f) < 1e-6) return r;
       const df = dnpv(r);
-      if (Math.abs(f) < 1e-6) return r * 100;
       if (!Number.isFinite(df) || Math.abs(df) < 1e-12) break;
       const next = r - f / df;
-      if (!Number.isFinite(next) || next <= -0.99) break;
+      if (!Number.isFinite(next) || next <= -0.99 || next > 100) break;
       r = next;
     }
-    return Number.isFinite(r) ? r * 100 : null;
+
+    // 2) Bisection yedek motoru (Newton yakınsamazsa garantili kök bulma)
+    let lo = -0.99;
+    let hi = 20;
+    let flo = npv(lo);
+    let fhi = npv(hi);
+    if (!Number.isFinite(flo) || !Number.isFinite(fhi) || flo * fhi > 0) return null;
+    for (let i = 0; i < 200; i++) {
+      const mid = (lo + hi) / 2;
+      const fm = npv(mid);
+      if (Math.abs(fm) < 1e-6) return mid;
+      if (flo * fm < 0) {
+        hi = mid;
+      } else {
+        lo = mid;
+        flo = fm;
+      }
+    }
+    return (lo + hi) / 2;
+  }
+
+  function computeXIRR(cashflows) {
+    const dec = computeXIRRDecimal(cashflows);
+    return dec === null ? null : dec * 100;
   }
 
   function computeRealReturn(nominalPct, benchmarkPct) {
@@ -456,6 +493,8 @@
     secrets: PortfoySecrets,
     logError,
     getErrors: () => errorLog.slice(),
+    localISODate,
+    computeXIRRDecimal,
     computeXIRR,
     computeRealReturn,
     parseCsvTransactions

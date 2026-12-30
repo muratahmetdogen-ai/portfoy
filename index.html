@@ -3990,8 +3990,12 @@ const _ls = (k, d) => {
     } catch (e) {}
   };
 
-const today = () =>
-  new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const localISODate = (d = new Date()) => {
+  const dt = d instanceof Date ? d : new Date(d);
+  if (!Number.isFinite(dt.getTime())) return '';
+  return new Date(dt.getTime() - dt.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+};
+const today = () => localISODate();
 
 
 const heldDays = d => Math.max(0, Math.floor((Date.now() - new Date(d + 'T00:00:00')) / 864e5));
@@ -4181,7 +4185,7 @@ function trDate(d) {
   try {
     return TRDF.format(d);
   } catch (e) {
-    return new Date(d).toISOString().slice(0, 10);
+    return localISODate(d);
   }
 }
 
@@ -4366,7 +4370,7 @@ function cashApply(by, e) {
 function calc(list) {
   const by = {},
     ev = [],
-    ord = t => (t.side === 'div' ? 1 : t.side === 'sell' ? 2 : 0);
+    ord = t => (t.side === 'buy' || t.side === 'rights' ? 0 : t.side === 'bonus' ? 1 : t.side === 'div' ? 2 : 3);
   [...list]
     .sort((a, b) => a.date.localeCompare(b.date) || ord(a) - ord(b) || (a.ts || 0) - (b.ts || 0))
     .forEach(t => {
@@ -4378,13 +4382,17 @@ function calc(list) {
         realCash: 0,
         divCash: 0,
         over: false,
+        overQty: 0,
+        warnings: [],
         bought: 0,
         sold: 0,
         sells: [],
         divs: [],
         cur: t.cur || 'TRY'
       });
-      const c = t.comm || 0;
+      const c = Math.max(0, Number(t.comm) || 0),
+        qty = Number(t.qty) || 0,
+        price = Math.max(0, Number(t.price) || 0);
       if (isCashSym(t.sym)) {
         ev.push({
           cur: t.cur || 'TRY',
@@ -4425,8 +4433,8 @@ function calc(list) {
       }
       if (t.side === 'bonus') {
         const q0 = s.lots.reduce((a, l) => a + l.q, 0);
-        if (q0 > 1e-9 && t.qty > 0) {
-          const f = (q0 + t.qty) / q0;
+        if (q0 > 1e-9 && qty > 1e-9) {
+          const f = (q0 + qty) / q0;
           s.lots.forEach(l => {
             l.q *= f;
             l.p /= f;
@@ -4435,36 +4443,42 @@ function calc(list) {
         return;
       }
       if (t.side === 'buy' || t.side === 'rights') {
-        s.bought += t.qty * t.price + c;
+        if (!(qty > 1e-9)) return;
+        s.bought += qty * price + c;
         {
-          let lq = t.qty;
+          let lq = qty;
           if (isCashSym(t.sym) && s.def > 0) {
             const u = Math.min(s.def, lq);
             s.def -= u;
             lq -= u;
           }
-          if (lq > 1e-9 && t.qty > 1e-9) s.lots.push({ q: lq, p: Math.max(0, t.price) + c / t.qty, d: t.date, b: t.brk || '' });
+          if (lq > 1e-9) s.lots.push({ q: lq, p: price + c / qty, d: t.date, b: t.brk || '' });
         }
         if (t.cash)
           ev.push({
             cur: t.cur || 'TRY',
             date: t.date,
             ts: t.ts || 0,
-            amt: -(t.qty * t.price + c),
+            amt: -(qty * price + c),
             exp: false,
             brk: t.brk || ''
           });
       } else {
-        s.sold += t.qty * t.price - c;
-        let q = t.qty,
+        if (!(qty > 1e-9)) return;
+        const grossTotal = qty * price;
+        const netTotal = grossTotal - c;
+        s.sold += netTotal;
+        let q = qty,
           soldReal = 0,
           lotBrk = '';
-        if (!(t.qty > 1e-9)) return;
-        const sp = Math.max(0, t.price) - c / t.qty;
         while (q > 1e-9 && s.lots.length) {
           const l = s.lots[0],
             u = Math.min(q, l.q),
-            prof = u * (sp - l.p);
+            commShare = c * (u / qty),
+            grossPart = u * price,
+            netPart = grossPart - commShare,
+            costPart = u * l.p,
+            prof = netPart - costPart;
           if (!lotBrk && l.b) lotBrk = l.b;
           s.realized += prof;
           soldReal += prof;
@@ -4472,8 +4486,11 @@ function calc(list) {
             date: t.date,
             buyDate: l.d,
             q: u,
-            proceeds: u * sp,
-            cost: u * l.p,
+            unitPrice: price,
+            commShare,
+            proceeds: Math.max(0, netPart),
+            netProceeds: netPart,
+            cost: costPart,
             profit: prof,
             buyBrk: l.b,
             sellBrk: t.brk || ''
@@ -4482,14 +4499,18 @@ function calc(list) {
           q -= u;
           if (l.q <= 1e-9) s.lots.shift();
         }
-        if (q > 1e-9) s.over = true;
+        if (q > 1e-9) {
+          s.over = true;
+          s.overQty += q;
+          s.warnings.push(`Eksik alış: ${t.sym} satışında ${q.toFixed(4)} adet lot bulunamadı (${t.date})`);
+        }
         if (t.cash) {
           s.realCash += soldReal;
           ev.push({
             cur: t.cur || 'TRY',
             date: t.date,
             ts: t.ts || 0,
-            amt: t.qty * t.price - c,
+            amt: netTotal,
             exp: false,
             brk: t.brk || lotBrk || ''
           });
@@ -4502,7 +4523,7 @@ function calc(list) {
   Object.values(by).forEach(s => {
     s.qty = s.lots.reduce((a, l) => a + l.q, 0);
     s.cost = s.lots.reduce((a, l) => a + l.q * l.p, 0);
-    s.avg = s.qty ? s.cost / s.qty : 0;
+    s.avg = s.qty > 1e-9 ? s.cost / s.qty : 0;
     s.first = s.lots[0]?.d;
   });
   return by;
@@ -5064,7 +5085,7 @@ function portSeries() {
       m = new Map();
     for (let i = 0; i < H.t.length; i++) {
       const c = H.c[i];
-      if (c > 0) m.set(new Date(H.t[i]).toISOString().slice(0, 10), c);
+      if (c > 0) m.set(localISODate(H.t[i]), c);
     }
     return { r, m, last: null };
   });
@@ -5254,7 +5275,7 @@ const FXAPIS = [
 
 async function fxRate(c) {
   try {
-    const st = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10),
+    const st = localISODate(Date.now() - 8 * 864e5),
       j = await getJSON('https://api.frankfurter.dev/v1/' + st + '..?base=' + c + '&symbols=TRY'),
       ks = Object.keys(j.rates || {}).sort();
     if (ks.length) {
@@ -5373,7 +5394,7 @@ async function fxhEnsure() {
     const o = h[c];
     if (o && o.from <= first[c] && now - o.at < 20 * 3600e3) continue;
     try {
-      const st = new Date(+new Date(first[c] + 'T00:00:00') - 7 * 864e5).toISOString().slice(0, 10),
+      const st = localISODate(+new Date(first[c] + 'T00:00:00') - 7 * 864e5),
         j = await getJSON('https://api.frankfurter.dev/v1/' + st + '..?base=' + c + '&symbols=TRY'),
         r = {};
       for (const k of Object.keys(j.rates || {})) r[k] = j.rates[k].TRY;
@@ -6183,7 +6204,7 @@ async function histBTC() {
 }
 
 async function histFX(cur) {
-  const st = new Date(Date.now() - 370 * 864e5).toISOString().slice(0, 10),
+  const st = localISODate(Date.now() - 370 * 864e5),
     en = today();
   const j = await getJSON(
     'https://api.frankfurter.dev/v1/' + st + '..' + en + '?base=' + cur + '&symbols=TRY'
@@ -11231,7 +11252,12 @@ function riskRatioCalc() {
   const varD = r.reduce((a, b) => a + (b - mu) * (b - mu), 0) / (r.length - 1);
   const sdDaily = Math.sqrt(Math.max(0, varD));
   const annVol = sdDaily * Math.sqrt(252);
-  const annRet = Math.pow(1 + mu, 252) - 1;
+  let logSum = 0, validGeo = true;
+  for (let i = 0; i < r.length; i++) {
+    if (1 + r[i] <= 1e-9) { validGeo = false; break; }
+    logSum += Math.log(1 + r[i]);
+  }
+  const annRet = validGeo ? Math.exp((logSum / r.length) * 252) - 1 : Math.pow(1 + mu, 252) - 1;
   const annExcess = annRet - rfAnnualDec;
   const sharpe = Number.isFinite(annVol) && annVol > 1e-12 ? annExcess / annVol : null;
   let ddSq = 0;
@@ -12012,7 +12038,7 @@ function tqCalc() {
     const H = HIST[t.sym];
     if (!H || !H.c || H.c.length < 40) continue;
     const idx = new Map();
-    for (let i = 0; i < H.t.length; i++) idx.set(new Date(H.t[i]).toISOString().slice(0, 10), i);
+    for (let i = 0; i < H.t.length; i++) idx.set(localISODate(H.t[i]), i);
     const di = idx.get(t.date);
     if (di == null || di + 30 >= H.c.length) continue;
     const p0 = H.c[di];
@@ -12083,15 +12109,23 @@ function betaCalc() {
   }
   let port = null;
   const ser = portSeries();
-  if (ser && B.XU100) {
+  const mWeights = { XU100: 0, GSPC: 0, GDAXI: 0 };
+  for (const r of posRows()) {
+    const k = r.m === 'BIST' ? 'XU100' : r.m === 'ABD' ? 'GSPC' : r.m === 'Avrupa' ? 'GDAXI' : null;
+    if (k && B[k] && r.val > 0) mWeights[k] += r.val;
+  }
+  const domKey = Object.entries(mWeights)
+    .filter(([k, w]) => w > 0 && B[k])
+    .sort((a, b) => b[1] - a[1])[0]?.[0] || (B.XU100 ? 'XU100' : B.GSPC ? 'GSPC' : B.GDAXI ? 'GDAXI' : null);
+  if (ser && domKey && B[domKey]) {
     const a = alignRet(
         ser.map(p => +new Date(p.d + 'T07:00:00Z')),
         ser.map(p => p.v),
-        B.XU100.t,
-        B.XU100.c
+        B[domKey].t,
+        B[domKey].c
       ),
       g = regr(a.ra, a.rb);
-    if (g) port = { ...g, v0: ser[ser.length - 1].v };
+    if (g) port = { ...g, v0: ser[ser.length - 1].v, bkey: domKey, bn: BENCH[domKey]?.n || domKey };
   }
   return { rows: out, port };
 }
@@ -12115,7 +12149,7 @@ function betaHTML() {
   const B = benchLoad(),
     h = t =>
       `<div class="card"><div class="row"><b>📐 Beta · Piyasa Duyarlılığı</b><span class="mut sm">son 1 yıl, günlük</span></div>${t}</div>`;
-  if (!B.XU100)
+  if (!B.XU100 && !B.GSPC && !B.GDAXI)
     return h(
       '<div class="mut sm" style="margin-top:6px">Endeks verisi indiriliyor; birkaç saniye sonra bu kart dolacak. İnternet yoksa sonra tekrar bak.</div>'
     );
@@ -12129,7 +12163,8 @@ function betaHTML() {
     const p = R.port,
       bs = p.beta.toLocaleString('tr-TR', { maximumFractionDigits: 2 }),
       dsc = Math.abs(p.beta * 0.05 * p.v0);
-    t = `Portföyünün BIST100’e göre betası ${bs} (korelasyon ${p.corr.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}): ${betaYorum(p.beta, p.corr)}. BIST100’de %5’lik bir ${p.beta >= 0 ? 'düşüş' : 'yükseliş'}, geçmiş ilişkiye göre portföyde yaklaşık %${(Math.abs(p.beta) * 5).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} (≈ ${shortTL(dsc)} ₺) ${p.beta >= 0 ? 'değer kaybı' : 'kayıp'} demektir; ters yönde hareket olursa kazanç da benzer büyüklükte olur.`;
+    const bName = esc(p.bn || 'BIST100');
+    t = `Portföyünün ${bName} endeksine göre betası ${bs} (korelasyon ${p.corr.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}): ${betaYorum(p.beta, p.corr)}. ${bName} endeksinde %5’lik bir ${p.beta >= 0 ? 'düşüş' : 'yükseliş'}, geçmiş ilişkiye göre portföyde yaklaşık %${(Math.abs(p.beta) * 5).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} (≈ ${shortTL(dsc)} ₺) ${p.beta >= 0 ? 'değer kaybı' : 'kayıp'} demektir; ters yönde hareket olursa kazanç da benzer büyüklükte olur.`;
     t +=
       p.corr < 0.4
         ? ` Ancak ilişki zayıf: portföy hareketlerinin büyük kısmı endeksten bağımsız, bu yüzden bu tahmin kabadır.`
@@ -13160,11 +13195,17 @@ function reportCSV() {
 }
 
 function xirr(cfs) {
+  if (typeof window !== 'undefined' && window.PortfoyGuard && typeof window.PortfoyGuard.computeXIRRDecimal === 'function') {
+    return window.PortfoyGuard.computeXIRRDecimal(cfs);
+  }
+  if (!Array.isArray(cfs) || cfs.length < 2) return null;
   const pos = cfs.some(c => c.v > 0),
     neg = cfs.some(c => c.v < 0);
   if (!pos || !neg) return null;
   const t0 = Math.min(...cfs.map(c => c.t)),
-    f = r => cfs.reduce((a, c) => a + c.v / Math.pow(1 + r, (c.t - t0) / 31557600000), 0);
+    tLast = Math.max(...cfs.map(c => c.t));
+  if (tLast - t0 < 86400000) return null;
+  const f = r => cfs.reduce((a, c) => a + c.v / Math.pow(1 + r, (c.t - t0) / (365 * 86400000)), 0);
   let lo = -0.99,
     hi = 20,
     flo = f(lo);
