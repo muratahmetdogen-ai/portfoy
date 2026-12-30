@@ -201,25 +201,3 @@
 }
 .pf-ac-manual { color: #38bdf8; font-weight: 600; text-overflow: ellipsis; }
 .pf-ac-empty { padding: 10px 12px; font-size: 12px; opacity: 0.78; white-space: normal; }
-
-.pf-q-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--bd, rgba(148, 163, 184, 0.12));
-}
-.pf-q-row:last-child { border-bottom: 0; }
-.pf-q-main { min-width: 0; flex: 1; }
-
-.pf-badge {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-}
-.pf-badge-ok { background: rgba(34, 197, 94, 0.16); color: #22c55e; }
-.pf-badge-warn { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
-.pf-badge-bad { background: rgba(244, 63, 94, 0.18); color: #f43f5e; }

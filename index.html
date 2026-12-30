@@ -6382,22 +6382,7 @@ $('tplBtn').addEventListener('click', copyTpl);
 
 $('sheetBtn').addEventListener('click', saveSheet);
 
-window.__pfPriceSnapshot = () => {
-  try {
-    const { open } = needList();
-    return {
-      open: open.map(s => ({ sym: s.sym, mkt: mk(s), cur: s.cur, price: priceOf(s), raw: prices[s.sym] || null })),
-      render
-    };
-  } catch (e) {
-    return { open: [], render };
-  }
-};
-
 function render() {
-  if (typeof window !== 'undefined' && window.PortfoyCatalog && typeof window.PortfoyCatalog.renderQualityPanel === 'function') {
-    try { window.PortfoyCatalog.renderQualityPanel(); } catch (e) {}
-  }
   const by = calc(trades),
     all = Object.values(by),
     open = all.filter(s => s.qty > 1e-9),
@@ -7989,10 +7974,11 @@ async function saveTrade(stay) {
     isBo = sdv === 'bonus',
     isRi = sdv === 'rights';
   const cur = $('cur').value;
+  const parseDec = v => parseFloat(String(v ?? '').trim().replace(',', '.'));
   let sym = normSym($('sym').value),
-    qty = isDiv ? 1 : parseFloat($('qty').value),
-    price = parseFloat($('prc').value),
-    comm = parseFloat($('comm').value) || 0;
+    qty = isDiv ? 1 : parseDec($('qty').value),
+    price = parseDec($('prc').value),
+    comm = parseDec($('comm').value) || 0;
   const date = $('dt').value;
   if (cashOp) {
     sym = cashSymOf(cur);
@@ -8022,7 +8008,7 @@ async function saveTrade(stay) {
   let conv = null;
   if (sd0 === 'cconv') {
     const toC = $('convTo').value,
-      tq = parseFloat($('convQty').value);
+      tq = parseDec($('convQty').value);
     if (toC === cur || !(tq > 0))
       return msg('Hedef para birimini ve gelen tutarı doğru giriniz', 1);
     conv = { cur: toC, qty: tq };
@@ -8031,15 +8017,14 @@ async function saveTrade(stay) {
     return msg('Döviz için USD ya da EUR seçmelisiniz', 1);
   if (mkv === 'Altın' && !GOLD_INFO[sym])
     return msg('Altın için geçerli bir tür seçmelisiniz (GRAM, CEYREK, YARIM, TAM, ONS)', 1);
-  if (
-    !/^[A-Z0-9._-]{1,12}$/.test(sym) ||
-    !(qty > 0) ||
-    !(price >= 0) ||
-    !date ||
-    comm < 0 ||
-    (isDiv && !(price > 0))
-  )
-    return msg('Bilgileri doğru giriniz', 1);
+  if (!/^[A-Z0-9._-]{1,12}$/.test(sym))
+    return msg('Geçerli bir hisse/varlık sembolü giriniz (örn. THYAO, AAPL, SAP.DE)', 1);
+  if (!date) return msg('İşlem tarihini giriniz', 1);
+  if (date > today()) return msg('İşlem tarihi bugünden ileri olamaz', 1);
+  if (!(qty > 0) || qty > 1e12) return msg('Adet 0 ile 1 trilyon arasında olmalıdır', 1);
+  if ((!isBo && !cashOp && !(price > 0)) || !(price >= 0) || price > 1e12)
+    return msg('Fiyat 0’dan büyük geçerli bir sayı olmalıdır', 1);
+  if (comm < 0 || comm > 1e12) return msg('Komisyon 0 veya pozitif bir sayı olmalıdır', 1);
   if ((isBo || isRi || isDiv) && !(heldAt(sym, date) > 0))
     return msg('Bu işlem için o tarihte hissenin elinde olması gerekir; önce alış kaydı ekle.', 1);
   const t = {
@@ -8055,7 +8040,7 @@ async function saveTrade(stay) {
     note: $('note').value.trim(),
     ts: old ? old.ts : Date.now()
   };
-  if ((isBo || isRi) && parseFloat($('rate').value) > 0) t.rate = parseFloat($('rate').value);
+  if ((isBo || isRi) && parseDec($('rate').value) > 0) t.rate = parseDec($('rate').value);
   if (conv) t.conv = conv;
   const chkEl = $('useCashChk');
   if (chkEl && chkEl.checked && (sdv === 'buy' || sdv === 'sell' || isDiv || isRi) && !cashOp)

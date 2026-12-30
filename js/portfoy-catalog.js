@@ -1,6 +1,6 @@
 /*
- * Portföyüm — Hisse Kataloğu (IndexedDB: BIST + ABD), TR Normalize Arama (<10ms),
- * Otomatik Tamamlama, Manuel Fiyat Override ve Veri Kalitesi Paneli (v84)
+ * Portföyüm — Hisse Kataloğu (IndexedDB: BIST + ABD + Avrupa), TR Normalize Arama (<10ms),
+ * Uzantı Tabanlı Pazar Algılama (.DE/.PA/.L/.AS/.MI/.MC/.SW) ve Otomatik Tamamlama (v86)
  * Mevcut localStorage/PIN verilerine dokunmaz; ayrı IndexedDB (portfoy_catalog_db) kullanır.
  */
 (function (global) {
@@ -10,7 +10,7 @@
   const DB_VERSION = 1;
   const STORE_SYMS = "symbols";
   const STORE_META = "meta";
-  const CATALOG_VERSION = 1;
+  const CATALOG_VERSION = 2;
   const CATALOG_TTL_MS = 7 * 24 * 3600 * 1000;
 
   const META_KEY = "portfoy_price_meta";
@@ -24,6 +24,49 @@
     (u) => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u),
     (u) => "https://api.cors.lol/?url=" + encodeURIComponent(u)
   ];
+
+  // Avrupa büyük borsaları statik seed kataloğu (XETRA, Euronext Paris/Amsterdam, Milano, Madrid, LSE, İsviçre)
+  const EU_SEED_RAW = [
+    ["SAP.DE", "SAP SE (XETRA)"], ["SIE.DE", "Siemens AG (XETRA)"], ["ALV.DE", "Allianz SE (XETRA)"],
+    ["DTE.DE", "Deutsche Telekom AG (XETRA)"], ["MBG.DE", "Mercedes-Benz Group AG (XETRA)"],
+    ["BMW.DE", "BMW AG (XETRA)"], ["VOW3.DE", "Volkswagen AG (XETRA)"], ["BAS.DE", "BASF SE (XETRA)"],
+    ["ADS.DE", "Adidas AG (XETRA)"], ["IFX.DE", "Infineon Technologies AG (XETRA)"],
+    ["MUV2.DE", "Munich Re (XETRA)"], ["RHM.DE", "Rheinmetall AG (XETRA)"], ["DHL.DE", "DHL Group (XETRA)"],
+    ["DBK.DE", "Deutsche Bank AG (XETRA)"], ["EOAN.DE", "E.ON SE (XETRA)"], ["BAYN.DE", "Bayer AG (XETRA)"],
+    ["MC.PA", "LVMH Moet Hennessy (Paris)"], ["OR.PA", "L'Oreal SA (Paris)"], ["RMS.PA", "Hermes International (Paris)"],
+    ["TTE.PA", "TotalEnergies SE (Paris)"], ["SAN.PA", "Sanofi SA (Paris)"], ["AIR.PA", "Airbus SE (Paris)"],
+    ["SU.PA", "Schneider Electric SE (Paris)"], ["BNP.PA", "BNP Paribas SA (Paris)"], ["AI.PA", "Air Liquide SA (Paris)"],
+    ["EL.PA", "EssilorLuxottica SA (Paris)"], ["KER.PA", "Kering SA (Paris)"], ["DG.PA", "Vinci SA (Paris)"],
+    ["CS.PA", "AXA SA (Paris)"], ["SAF.PA", "Safran SA (Paris)"],
+    ["ASML.AS", "ASML Holding NV (Amsterdam)"], ["INGA.AS", "ING Groep NV (Amsterdam)"],
+    ["ADYEN.AS", "Adyen NV (Amsterdam)"], ["UNA.AS", "Unilever PLC (Amsterdam)"],
+    ["PHIA.AS", "Koninklijke Philips NV (Amsterdam)"], ["HEIA.AS", "Heineken NV (Amsterdam)"],
+    ["PRX.AS", "Prosus NV (Amsterdam)"], ["WKL.AS", "Wolters Kluwer NV (Amsterdam)"],
+    ["UCG.MI", "UniCredit SpA (Milano)"], ["ISP.MI", "Intesa Sanpaolo SpA (Milano)"],
+    ["ENEL.MI", "Enel SpA (Milano)"], ["ENI.MI", "Eni SpA (Milano)"], ["RACE.MI", "Ferrari NV (Milano)"],
+    ["STLAM.MI", "Stellantis NV (Milano)"], ["G.MI", "Assicurazioni Generali SpA (Milano)"],
+    ["ITX.MC", "Inditex SA (Madrid)"], ["SAN.MC", "Banco Santander SA (Madrid)"],
+    ["BBVA.MC", "BBVA SA (Madrid)"], ["IBE.MC", "Iberdrola SA (Madrid)"], ["TEF.MC", "Telefonica SA (Madrid)"],
+    ["AMS.MC", "Amadeus IT Group SA (Madrid)"],
+    ["AZN.L", "AstraZeneca PLC (LSE)"], ["SHEL.L", "Shell PLC (LSE)"], ["HSBA.L", "HSBC Holdings PLC (LSE)"],
+    ["ULVR.L", "Unilever PLC (LSE)"], ["BP.L", "BP PLC (LSE)"], ["RIO.L", "Rio Tinto PLC (LSE)"],
+    ["GSK.L", "GSK PLC (LSE)"], ["DGE.L", "Diageo PLC (LSE)"], ["BARC.L", "Barclays PLC (LSE)"],
+    ["LLOY.L", "Lloyds Banking Group PLC (LSE)"], ["RR.L", "Rolls-Royce Holdings PLC (LSE)"],
+    ["NESN.SW", "Nestle SA (İsviçre)"], ["ROG.SW", "Roche Holding AG (İsviçre)"],
+    ["NOVN.SW", "Novartis AG (İsviçre)"], ["UBSG.SW", "UBS Group AG (İsviçre)"],
+    ["ABBN.SW", "ABB Ltd (İsviçre)"], ["ZURN.SW", "Zurich Insurance Group (İsviçre)"],
+    ["CFR.SW", "Richemont SA (İsviçre)"], ["SIKA.SW", "Sika AG (İsviçre)"]
+  ];
+
+  const EU_SUFFIX_MAP = {
+    ".DE": { mkt: "Avrupa", cur: "EUR", exchange: "XETRA" },
+    ".PA": { mkt: "Avrupa", cur: "EUR", exchange: "Euronext Paris" },
+    ".AS": { mkt: "Avrupa", cur: "EUR", exchange: "Amsterdam" },
+    ".MI": { mkt: "Avrupa", cur: "EUR", exchange: "Milano" },
+    ".MC": { mkt: "Avrupa", cur: "EUR", exchange: "Madrid" },
+    ".L":  { mkt: "Avrupa", cur: "EUR", exchange: "LSE", nativeCur: "GBP" },
+    ".SW": { mkt: "Avrupa", cur: "EUR", exchange: "İsviçre", nativeCur: "CHF" }
+  };
 
   let memCatalog = [];
   let memMeta = null;
@@ -52,9 +95,33 @@
       .trim();
   }
 
+  function inferMarketFromSuffix(sym) {
+    const up = String(sym || "").trim().toUpperCase();
+    const dot = up.lastIndexOf(".");
+    if (dot <= 0) return null;
+    const suf = up.slice(dot);
+    return EU_SUFFIX_MAP[suf] ? { ...EU_SUFFIX_MAP[suf] } : null;
+  }
+
   // ---------------------------------------------------------------------------
-  // 2. Katalog Ayrıştırıcıları (BIST pykap JSON + ABD NASDAQ Trader pipe-delimited)
+  // 2. Katalog Ayrıştırıcıları (BIST pykap JSON + ABD NASDAQ Trader + Avrupa Seed)
   // ---------------------------------------------------------------------------
+  function getEuSeedCatalog() {
+    return EU_SEED_RAW.map(([sym, name]) => {
+      const info = inferMarketFromSuffix(sym) || { mkt: "Avrupa", cur: "EUR", exchange: "Avrupa" };
+      return {
+        id: "Avrupa:" + sym,
+        sym,
+        name,
+        mkt: "Avrupa",
+        cur: info.cur,
+        exchange: info.exchange,
+        sNorm: trNorm(sym),
+        nNorm: trNorm(name)
+      };
+    });
+  }
+
   function parseBistJson(data) {
     const arr = Array.isArray(data) ? data : [];
     const out = [];
@@ -124,8 +191,9 @@
       if (mktFilter && mktFilter !== "ALL" && it.mkt !== mktFilter) continue;
       const sn = it.sNorm || trNorm(it.sym);
       const nn = it.nNorm || trNorm(it.name);
-      if (sn === q) exact.push(it);
-      else if (sn.startsWith(q)) prefix.push(it);
+      const baseSym = sn.includes(".") ? sn.split(".")[0] : sn;
+      if (sn === q || baseSym === q) exact.push(it);
+      else if (sn.startsWith(q) || baseSym.startsWith(q)) prefix.push(it);
       else if (sn.includes(q) || nn.includes(q)) contains.push(it);
       if (exact.length + prefix.length >= maxN * 2) break;
     }
@@ -229,21 +297,30 @@
         tx.oncomplete = () => resolve([r1.result || [], r2.result || null]);
         tx.onerror = () => reject(tx.error);
       });
-      memCatalog = items;
+      // Avrupa seed kayıtları eski önbellekte yoksa bellekte ekle
+      const hasEu = items.some((x) => x.mkt === "Avrupa");
+      memCatalog = hasEu ? items : items.concat(getEuSeedCatalog());
       memMeta = meta;
-      return { items, meta };
+      return { items: memCatalog, meta };
     } finally {
       db.close();
     }
   }
 
   async function updateCatalog(force) {
-    if (!force && memMeta && Date.now() - (memMeta.updatedAt || 0) < CATALOG_TTL_MS && memCatalog.length > 0) {
+    if (
+      !force &&
+      memMeta &&
+      memMeta.version === CATALOG_VERSION &&
+      Date.now() - (memMeta.updatedAt || 0) < CATALOG_TTL_MS &&
+      memCatalog.length > 0
+    ) {
       return { items: memCatalog, meta: memMeta, fromCache: true };
     }
     let bist = [];
     let us1 = [];
     let us2 = [];
+    const eu = getEuSeedCatalog();
     const errors = [];
 
     try {
@@ -266,18 +343,16 @@
     }
 
     const mergedMap = new Map();
-    bist.concat(us1, us2).forEach((it) => {
+    bist.concat(us1, us2, eu).forEach((it) => {
       if (!mergedMap.has(it.id)) mergedMap.set(it.id, it);
     });
     const merged = Array.from(mergedMap.values());
-    if (!merged.length) {
-      return { items: memCatalog, meta: memMeta, fromCache: true, errors };
-    }
     const meta = {
       version: CATALOG_VERSION,
       updatedAt: Date.now(),
       bistCount: bist.length,
-      usCount: merged.length - bist.length,
+      usCount: us1.length + us2.length,
+      euCount: eu.length,
       total: merged.length
     };
     memCatalog = merged;
@@ -289,7 +364,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Veri Kalitesi Meta & Bayat Eşiği (>24s sarı, >7g kırmızı)
+  // 6. Arka Plan Fiyat Meta Kaydı (panel yok, sessizce saklanır)
   // ---------------------------------------------------------------------------
   function readJson(key) {
     try {
@@ -319,37 +394,34 @@
     return all[String(sym || "").toUpperCase()] || null;
   }
 
-  function stalenessBadge(ts, nowMs) {
-    const now = nowMs || Date.now();
-    if (!ts || !Number.isFinite(Number(ts)) || ts <= 0) {
-      return { level: "missing", label: "Veri yok", cls: "pf-badge-bad" };
-    }
-    const ageH = Math.max(0, (now - Number(ts)) / 3600000);
-    if (ageH >= 168) {
-      const d = Math.floor(ageH / 24);
-      return { level: "critical", label: `${d} gün eski`, cls: "pf-badge-bad" };
-    }
-    if (ageH >= 24) {
-      const d = Math.floor(ageH / 24);
-      return { level: "stale", label: `${d}g bayat`, cls: "pf-badge-warn" };
-    }
-    const m = Math.floor(ageH * 60);
-    const lbl = ageH >= 1 ? `${Math.floor(ageH)} sa önce` : m <= 1 ? "Az önce" : `${m} dk önce`;
-    return { level: "fresh", label: lbl, cls: "pf-badge-ok" };
-  }
-
   // ---------------------------------------------------------------------------
-  // 7. Programatik Seçim (setSym): Pazar/Para Birimi + Input Değerini Güvenle Doldurur
+  // 7. Programatik Seçim (setSymSelection): Pazar/Para Birimi + Input Değerini Doldurur
   // ---------------------------------------------------------------------------
   function setSymSelection(els, item) {
     const { symIn, mktSel, curSel } = els;
     if (!symIn || !item || !item.sym) return;
     const sym = String(item.sym).trim().toUpperCase();
-    const mkt = item.mkt === "BIST" || item.mkt === "ABD" ? item.mkt : "";
-    const cur = item.cur === "TRY" || item.cur === "USD" ? item.cur : (mkt === "ABD" ? "USD" : mkt === "BIST" ? "TRY" : "");
+    const sufInfo = inferMarketFromSuffix(sym);
+    const mkt =
+      item.mkt === "BIST" || item.mkt === "ABD" || item.mkt === "Avrupa"
+        ? item.mkt
+        : sufInfo
+          ? sufInfo.mkt
+          : "";
+    const cur =
+      item.cur === "TRY" || item.cur === "USD" || item.cur === "EUR"
+        ? item.cur
+        : sufInfo
+          ? sufInfo.cur
+          : mkt === "ABD"
+            ? "USD"
+            : mkt === "Avrupa"
+              ? "EUR"
+              : mkt === "BIST"
+                ? "TRY"
+                : "";
 
-    // KRİTİK SIRA: #mkt2 change olayı index.html'de clearLower() çağırıp #sym'yi siler.
-    // Önce pazarı değiştirip event'i tetikle, SONRA #sym ve #cur değerlerini ata!
+    // Önce pazarı değiştir (clearLower #sym'yi siler), SONRA #sym ve #cur değerlerini ata!
     if (mktSel && mkt && mktSel.value !== mkt) {
       mktSel.value = mkt;
       mktSel.dispatchEvent(new Event("change", { bubbles: true }));
@@ -366,7 +438,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 8. UI: Otomatik Tamamlama (#sym), Ayarlar Katalog Kartı & Veri Kalitesi Paneli
+  // 8. UI: Otomatik Tamamlama (#sym) & Ayarlar Katalog Kartı (Veri Kalitesi Paneli YOK)
   // ---------------------------------------------------------------------------
   function attachAutocomplete() {
     const symIn = document.getElementById("sym");
@@ -375,7 +447,6 @@
     if (!symIn || symIn.dataset.pfAcAttached) return;
     symIn.dataset.pfAcAttached = "1";
 
-    // Yerel Android <datalist id="heldList"> çakışmasını kapat
     symIn.removeAttribute("list");
     symIn.setAttribute("autocomplete", "off");
 
@@ -420,8 +491,14 @@
       const val = symIn.value.trim();
       if (!val) { hide(); return; }
       const mkt = mktSel ? mktSel.value : "ALL";
-      const filter = mkt === "BIST" || mkt === "ABD" ? mkt : "ALL";
-      const hits = searchCatalog(val, memCatalog, filter, 8);
+      const sufInfo = inferMarketFromSuffix(val);
+      const filter = sufInfo
+        ? "Avrupa"
+        : mkt === "BIST" || mkt === "ABD" || mkt === "Avrupa"
+          ? mkt
+          : "ALL";
+      const activeList = memCatalog.length ? memCatalog : getEuSeedCatalog();
+      const hits = searchCatalog(val, activeList, filter, 8);
       const upper = val.toUpperCase();
       let html = "";
       if (hits.length) {
@@ -434,12 +511,16 @@
               `<span class="pf-ac-name">${h.name.replace(/</g, "&lt;")}</span></button>`
           )
           .join("");
+      } else if (filter === "Avrupa") {
+        html += `<div class="pf-ac-empty">Katalogda eşleşme yok; Avrupa için borsa uzantısıyla manuel girebilirsiniz (ör. SAP.DE, ASML.AS, MC.PA).</div>`;
       } else if (!memCatalog.length) {
         html += `<div class="pf-ac-empty">Katalog henüz indirilmedi (Ayarlar → Hisse Listesini Güncelle).</div>`;
       }
       if (!hits.some((h) => h.sym === upper)) {
+        const manualMkt = sufInfo ? sufInfo.mkt : "";
+        const manualCur = sufInfo ? sufInfo.cur : "";
         html +=
-          `<button type="button" class="pf-ac-item pf-ac-manual" data-sym="${upper}" data-mkt="" data-cur="" data-name="">` +
+          `<button type="button" class="pf-ac-item pf-ac-manual" data-sym="${upper}" data-mkt="${manualMkt}" data-cur="${manualCur}" data-name="">` +
           `+ <b>${upper.replace(/</g, "&lt;")}</b> — Katalogda yok, yine de ekle</button>`;
       }
       listEl.innerHTML = html;
@@ -458,7 +539,6 @@
       });
     }
 
-    // pointerdown: mobil dokunma ve masaüstü tıklamayı blur'dan ÖNCE yakalar
     const onSelect = (e) => {
       const btn = e.target.closest(".pf-ac-item");
       if (!btn) return;
@@ -474,33 +554,6 @@
     });
   }
 
-  function renderQualityPanel() {
-    const box = document.getElementById("pfQualityRows");
-    if (!box) return;
-    const snap = typeof global.__pfPriceSnapshot === "function" ? global.__pfPriceSnapshot() : null;
-    if (!snap || !snap.open || !snap.open.length) {
-      box.innerHTML = '<div class="mut sm">Açık pozisyon yok.</div>';
-      return;
-    }
-    const now = Date.now();
-    box.innerHTML = snap.open
-      .map((s) => {
-        const raw = s.raw || {};
-        const meta = getPriceMeta(s.sym);
-        const ts = raw.at || (meta ? meta.ts : 0);
-        const src = raw.src || (meta ? meta.src : "—");
-        const st = stalenessBadge(ts, now);
-        const prStr = s.price > 0 ? Number(s.price).toLocaleString("tr-TR", { maximumFractionDigits: 4 }) : "—";
-        return (
-          `<div class="pf-q-row">` +
-          `<div class="pf-q-main"><b>${s.sym}</b> <span class="mut sm">${prStr} ${s.cur}</span>` +
-          `<div class="mut sm">Kaynak: ${String(src).replace(/</g, "&lt;")} · <span class="pf-badge ${st.cls}">${st.label}</span></div></div>` +
-          `</div>`
-        );
-      })
-      .join("");
-  }
-
   function injectSettingsPanels() {
     const sheetEl = document.getElementById("sheet");
     if (!sheetEl || document.getElementById("pfCatalogCard")) return;
@@ -511,15 +564,10 @@
     const frag = document.createElement("div");
     frag.id = "pfCatalogCard";
     frag.innerHTML = [
-      '<h3>Hisse Kataloğu (BIST + ABD)</h3>',
+      '<h3>Hisse Kataloğu (BIST + ABD + Avrupa)</h3>',
       '<div class="card">',
       '  <div id="pfCatStatus" class="mut sm">Katalog kontrol ediliyor…</div>',
       '  <div class="btns" style="margin-top:8px"><button type="button" class="s" id="pfCatRefreshBtn">🔄 Hisse Listesini Güncelle</button></div>',
-      '</div>',
-      '<h3>Veri Kalitesi Paneli</h3>',
-      '<div class="card">',
-      '  <div class="mut sm" style="margin-bottom:8px">Her varlığın fiyat kaynağı ve son güncelleme durumu.</div>',
-      '  <div id="pfQualityRows"><div class="mut sm">Yükleniyor…</div></div>',
       '</div>'
     ].join("\n");
     target.parentElement.insertBefore(frag, target);
@@ -528,10 +576,10 @@
       const st = document.getElementById("pfCatStatus");
       if (!st) return;
       if (!memMeta || !memCatalog.length) {
-        st.textContent = "Katalog henüz indirilmedi. İnternete bağlıyken 'Hisse Listesini Güncelle' butonuna dokunun (BIST 800+ ve ABD hisseleri).";
+        st.textContent = `Avrupa seed (${getEuSeedCatalog().length}) hazır; tam BIST+ABD listesi için 'Hisse Listesini Güncelle' butonuna dokunun.`;
       } else {
         const dt = new Date(memMeta.updatedAt).toLocaleString("tr-TR");
-        st.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}) · Son güncelleme: ${dt}`;
+        st.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}, Avrupa: ${memMeta.euCount || getEuSeedCatalog().length}) · Son güncelleme: ${dt}`;
       }
     };
 
@@ -555,10 +603,10 @@
     }
 
     updateStatusText();
-    renderQualityPanel();
   }
 
   async function bootCatalog() {
+    memCatalog = getEuSeedCatalog();
     attachAutocomplete();
     injectSettingsPanels();
     try {
@@ -566,21 +614,22 @@
     } catch (e) {}
     const st = document.getElementById("pfCatStatus");
     if (st && memMeta && memCatalog.length) {
-      st.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}) · Son güncelleme: ${new Date(memMeta.updatedAt).toLocaleString("tr-TR")}`;
+      st.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}, Avrupa: ${memMeta.euCount || getEuSeedCatalog().length}) · Son güncelleme: ${new Date(memMeta.updatedAt).toLocaleString("tr-TR")}`;
     }
-    if (!memCatalog.length && typeof navigator !== "undefined" && navigator.onLine) {
+    if ((!memMeta || memMeta.version !== CATALOG_VERSION) && typeof navigator !== "undefined" && navigator.onLine) {
       updateCatalog(false).then(() => {
         const s2 = document.getElementById("pfCatStatus");
         if (s2 && memMeta && memCatalog.length) {
-          s2.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}) · Son güncelleme: ${new Date(memMeta.updatedAt).toLocaleString("tr-TR")}`;
+          s2.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}, Avrupa: ${memMeta.euCount || getEuSeedCatalog().length}) · Son güncelleme: ${new Date(memMeta.updatedAt).toLocaleString("tr-TR")}`;
         }
       }).catch(() => {});
     }
-    renderQualityPanel();
   }
 
   global.PortfoyCatalog = {
     trNorm,
+    inferMarketFromSuffix,
+    getEuSeedCatalog,
     parseBistJson,
     parseNasdaqTxt,
     searchCatalog,
@@ -589,8 +638,6 @@
     setSymSelection,
     recordPriceMeta,
     getPriceMeta,
-    stalenessBadge,
-    renderQualityPanel,
     getMemoryCatalog: () => memCatalog.slice()
   };
 

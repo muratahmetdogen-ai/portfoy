@@ -449,11 +449,52 @@ test('16. Manuel fiyat override kaldırıldı: eski portfoy_price_override yok s
   assert.equal(ctx.__p, 310);
 });
 
-test('17. Bayat veri rozeti eşikleri (<24s güncel, >24s sarı bayat, >7g kırmızı kritik)', () => {
+test('17. Avrupa kataloğu, uzantıdan pazar algılama (.DE/.PA/.AS/.L/.SW) ve bilinmeyen sembolde ABD zorlamaması', () => {
   const cat = loadCatalog();
-  const now = 1700000000000;
-  assert.equal(cat.stalenessBadge(now - 2 * 3600e3, now).level, 'fresh');
-  assert.equal(cat.stalenessBadge(now - 36 * 3600e3, now).level, 'stale');
-  assert.equal(cat.stalenessBadge(now - 8 * 24 * 3600e3, now).level, 'critical');
-  assert.equal(cat.stalenessBadge(0, now).level, 'missing');
+  const eu = cat.getEuSeedCatalog();
+  assert.ok(eu.length >= 60);
+  // Avrupa araması: SAP ve ASML eşleşir
+  const hSap = cat.searchCatalog('SAP', eu, 'Avrupa', 5);
+  assert.equal(hSap[0].sym, 'SAP.DE');
+  assert.equal(hSap[0].mkt, 'Avrupa');
+  const hAsml = cat.searchCatalog('ASML', eu, 'Avrupa', 5);
+  assert.equal(hAsml[0].sym, 'ASML.AS');
+
+  // Uzantı algılama
+  assert.equal(cat.inferMarketFromSuffix('SIE.DE').mkt, 'Avrupa');
+  assert.equal(cat.inferMarketFromSuffix('MC.PA').cur, 'EUR');
+  assert.equal(cat.inferMarketFromSuffix('AZN.L').exchange, 'LSE');
+  assert.equal(cat.inferMarketFromSuffix('NESN.SW').mkt, 'Avrupa');
+  assert.equal(cat.inferMarketFromSuffix('UNKNOWN'), null);
+
+  // Bilinmeyen sembol seçilince kullanıcı pazarı korunur (ABD'ye zorlanmaz)
+  const makeEl = (val = '') => {
+    const l = {};
+    return {
+      value: val, dataset: {},
+      addEventListener: (e, fn) => { (l[e] ||= []).push(fn); },
+      dispatchEvent: (e) => { (l[e.type] || []).forEach(fn => fn(e)); }
+    };
+  };
+  const symIn = makeEl(''), mktSel = makeEl('BIST'), curSel = makeEl('TRY');
+  cat.setSymSelection({ symIn, mktSel, curSel }, { sym: 'SAP.DE' });
+  assert.equal(symIn.value, 'SAP.DE');
+  assert.equal(mktSel.value, 'Avrupa');
+  assert.equal(curSel.value, 'EUR');
+
+  mktSel.value = 'BIST'; curSel.value = 'TRY';
+  cat.setSymSelection({ symIn, mktSel, curSel }, { sym: 'YENIHA' });
+  assert.equal(symIn.value, 'YENIHA');
+  assert.equal(mktSel.value, 'BIST'); // ABD'ye zorlanmadı!
+
+  // Veri Kalitesi Paneli kaldırıldı
+  assert.equal(cat.renderQualityPanel, undefined);
+  assert.equal(cat.stalenessBadge, undefined);
+});
+
+test('18. saveTrade() QA doğrulaması: virgüllü ondalık (12,5), sıfır fiyat reddi ve gelecek tarih engeli', () => {
+  assert.match(mainJs, /const parseDec = v => parseFloat\(String\(v \?\? ''\)\.trim\(\)\.replace\(',', '\.'\)\);/);
+  assert.match(mainJs, /if \(date > today\(\)\) return msg\('İşlem tarihi bugünden ileri olamaz', 1\);/);
+  assert.match(mainJs, /if \(\(!isBo && !cashOp && !\(price > 0\)\) \|\| !\(price >= 0\) \|\| price > 1e12\)/);
+  assert.doesNotMatch(mainJs, /renderQualityPanel/);
 });
