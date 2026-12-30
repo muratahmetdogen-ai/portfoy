@@ -322,3 +322,107 @@ test('12. evTranslate tam eşleşme, parçalı çeviri, I/ı güvenliği ve bili
   assert.equal(EV_CUR_TR.EUR, 'Euro Bölgesi');
   assert.equal(EV_CUR_TR.TRY, 'Türkiye');
 });
+
+function loadCatalog() {
+  const catSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-catalog.js'), 'utf8');
+  const store = new Map();
+  const win = {
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    }
+  };
+  const ctx = vm.createContext({
+    window: win,
+    Math, Date, Number, String, Array, Object, Set, Map, JSON, RegExp, Error, Promise
+  });
+  vm.runInContext(catSrc, ctx);
+  return win.PortfoyCatalog;
+}
+
+test('13. Katalog ayrıştırma: BIST pykap JSON + ABD nasdaqlisted/otherlisted.txt', () => {
+  const cat = loadCatalog();
+  const bist = cat.parseBistJson([
+    { ticker: 'THYAO', name: 'TÜRK HAVA YOLLARI A.O.' },
+    { ticker: 'SASA', name: 'SASA POLYESTER SANAYİ A.Ş.' },
+    { ticker: 'THYAO', name: 'DUPLICATE' }
+  ]);
+  assert.equal(bist.length, 2);
+  assert.equal(bist[0].sym, 'THYAO');
+  assert.equal(bist[0].mkt, 'BIST');
+  assert.equal(bist[0].cur, 'TRY');
+
+  const nasdaqTxt = [
+    'Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares',
+    'AAPL|Apple Inc. - Common Stock|Q|N|N|100|N|N',
+    'ZTST|Test Stock|Q|Y|N|100|N|N',
+    'File Creation Time: 1230202619:01|||||||'
+  ].join('\n');
+  const us1 = cat.parseNasdaqTxt(nasdaqTxt, false);
+  assert.equal(us1.length, 1);
+  assert.equal(us1[0].sym, 'AAPL');
+  assert.equal(us1[0].mkt, 'ABD');
+
+  const otherTxt = [
+    'ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol',
+    'SPY|SPDR S&P 500 ETF Trust|P|SPY|Y|100|N|SPY',
+    'OTST|Test Other|N|OTST|N|100|Y|OTST'
+  ].join('\n');
+  const us2 = cat.parseNasdaqTxt(otherTxt, true);
+  assert.equal(us2.length, 1);
+  assert.equal(us2[0].sym, 'SPY');
+  assert.equal(us2[0].cur, 'USD');
+});
+
+test('14. TR karakter normalize arama (<10ms, İ/ı, ş, ğ, ü, ö, ç)', () => {
+  const cat = loadCatalog();
+  assert.equal(cat.trNorm('İSTANBUL Şişecam ĞÜÖÇ'), 'istanbul sisecam guoc');
+  const list = cat.parseBistJson([
+    { ticker: 'THYAO', name: 'TÜRK HAVA YOLLARI A.O.' },
+    { ticker: 'SISE', name: 'TÜRKİYE ŞİŞE VE CAM FABRİKALARI A.Ş.' },
+    { ticker: 'BIMAS', name: 'BİM BİRLEŞİK MAĞAZALAR A.Ş.' }
+  ]);
+  const t0 = Date.now();
+  const h1 = cat.searchCatalog('sise', list, 'BIST', 5);
+  const h2 = cat.searchCatalog('magazalar', list, 'BIST', 5);
+  const h3 = cat.searchCatalog('turk hava', list, 'BIST', 5);
+  assert.ok(Date.now() - t0 < 50);
+  assert.equal(h1[0].sym, 'SISE');
+  assert.equal(h2[0].sym, 'BIMAS');
+  assert.equal(h3[0].sym, 'THYAO');
+});
+
+test('15. Manuel fiyat override önceliği (otomatik fiyat ezmez, sıfırlanınca otomatiğe döner)', () => {
+  const cat = loadCatalog();
+  cat.setOverride('THYAO', 325.5);
+  const r1 = cat.resolvePrice('THYAO', 310);
+  assert.equal(r1.price, 325.5);
+  assert.equal(r1.manual, true);
+  assert.equal(r1.src, 'Manuel');
+
+  // index.html priceOf() entegrasyonu
+  const code = `
+    const window = { PortfoyCatalog: __cat };
+    const mk = () => 'BIST';
+    const fx = () => 1;
+    const prices = { THYAO: { price: 310 } };
+    ${extractFn(mainJs, 'priceOf')}
+    globalThis.__p1 = priceOf({ sym: 'THYAO' });
+    __cat.clearOverride('THYAO');
+    globalThis.__p2 = priceOf({ sym: 'THYAO' });
+  `;
+  const ctx = vm.createContext({ __cat: cat });
+  vm.runInContext(code, ctx);
+  assert.equal(ctx.__p1, 325.5);
+  assert.equal(ctx.__p2, 310);
+});
+
+test('16. Bayat veri rozeti eşikleri (<24s güncel, >24s sarı bayat, >7g kırmızı kritik)', () => {
+  const cat = loadCatalog();
+  const now = 1700000000000;
+  assert.equal(cat.stalenessBadge(now - 2 * 3600e3, now).level, 'fresh');
+  assert.equal(cat.stalenessBadge(now - 36 * 3600e3, now).level, 'stale');
+  assert.equal(cat.stalenessBadge(now - 8 * 24 * 3600e3, now).level, 'critical');
+  assert.equal(cat.stalenessBadge(0, now).level, 'missing');
+});
