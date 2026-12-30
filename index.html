@@ -4838,10 +4838,6 @@ const marketOf = (sym, cur) => {
 const mk = s => marketOf(s.sym, s.cur);
 
 function priceOf(s) {
-  if (typeof window !== 'undefined' && window.PortfoyCatalog && typeof window.PortfoyCatalog.getOverride === 'function') {
-    const ov = window.PortfoyCatalog.getOverride(s.sym);
-    if (ov && ov.price > 0) return ov.price;
-  }
   const m = mk(s);
   if (m === 'Nakit') return 1;
   if (m === 'Döviz') return fx(s.sym) || null;

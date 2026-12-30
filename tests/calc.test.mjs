@@ -335,6 +335,7 @@ function loadCatalog() {
   };
   const ctx = vm.createContext({
     window: win,
+    Event: class { constructor(type) { this.type = type; } },
     Math, Date, Number, String, Array, Object, Set, Map, JSON, RegExp, Error, Promise
   });
   vm.runInContext(catSrc, ctx);
@@ -393,32 +394,62 @@ test('14. TR karakter normalize arama (<10ms, İ/ı, ş, ğ, ü, ö, ç)', () =>
   assert.equal(h3[0].sym, 'THYAO');
 });
 
-test('15. Manuel fiyat override önceliği (otomatik fiyat ezmez, sıfırlanınca otomatiğe döner)', () => {
+test('15. Autocomplete setSymSelection: mkt2 change clearLower çağırsa bile BIST THYAO ve ABD AAPL alanları tam dolar', () => {
   const cat = loadCatalog();
-  cat.setOverride('THYAO', 325.5);
-  const r1 = cat.resolvePrice('THYAO', 310);
-  assert.equal(r1.price, 325.5);
-  assert.equal(r1.manual, true);
-  assert.equal(r1.src, 'Manuel');
+  const makeEl = (val = '') => {
+    const listeners = {};
+    return {
+      value: val,
+      dataset: {},
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      dispatchEvent: (ev) => { (listeners[ev.type] || []).forEach(fn => fn(ev)); }
+    };
+  };
+  const symIn = makeEl('thy');
+  const mktSel = makeEl('ABD');
+  const curSel = makeEl('USD');
+  let inputFired = 0;
+  // index.html'deki gerçek davranış: #mkt2 change olayı #sym'yi temizler!
+  mktSel.addEventListener('change', () => { symIn.value = ''; curSel.value = mktSel.value === 'BIST' ? 'TRY' : 'USD'; });
+  symIn.addEventListener('input', () => { inputFired++; });
 
-  // index.html priceOf() entegrasyonu
+  const EventCtor = class { constructor(type) { this.type = type; } };
+  globalThis.Event = EventCtor;
+
+  // BIST THYAO seçimi
+  cat.setSymSelection({ symIn, mktSel, curSel }, { sym: 'THYAO', mkt: 'BIST', cur: 'TRY', name: 'TÜRK HAVA YOLLARI A.O.' });
+  assert.equal(symIn.value, 'THYAO');
+  assert.equal(mktSel.value, 'BIST');
+  assert.equal(curSel.value, 'TRY');
+  assert.equal(symIn.dataset.selectedSym, 'THYAO');
+  assert.ok(inputFired >= 1);
+
+  // ABD AAPL seçimi
+  cat.setSymSelection({ symIn, mktSel, curSel }, { sym: 'AAPL', mkt: 'ABD', cur: 'USD', name: 'Apple Inc.' });
+  assert.equal(symIn.value, 'AAPL');
+  assert.equal(mktSel.value, 'ABD');
+  assert.equal(curSel.value, 'USD');
+  assert.equal(symIn.dataset.selectedSym, 'AAPL');
+});
+
+test('16. Manuel fiyat override kaldırıldı: eski portfoy_price_override yok sayılır, otomatik fiyat döner', () => {
+  const cat = loadCatalog();
+  assert.equal(cat.getOverride, undefined);
+  assert.equal(cat.setOverride, undefined);
   const code = `
     const window = { PortfoyCatalog: __cat };
     const mk = () => 'BIST';
     const fx = () => 1;
     const prices = { THYAO: { price: 310 } };
     ${extractFn(mainJs, 'priceOf')}
-    globalThis.__p1 = priceOf({ sym: 'THYAO' });
-    __cat.clearOverride('THYAO');
-    globalThis.__p2 = priceOf({ sym: 'THYAO' });
+    globalThis.__p = priceOf({ sym: 'THYAO' });
   `;
   const ctx = vm.createContext({ __cat: cat });
   vm.runInContext(code, ctx);
-  assert.equal(ctx.__p1, 325.5);
-  assert.equal(ctx.__p2, 310);
+  assert.equal(ctx.__p, 310);
 });
 
-test('16. Bayat veri rozeti eşikleri (<24s güncel, >24s sarı bayat, >7g kırmızı kritik)', () => {
+test('17. Bayat veri rozeti eşikleri (<24s güncel, >24s sarı bayat, >7g kırmızı kritik)', () => {
   const cat = loadCatalog();
   const now = 1700000000000;
   assert.equal(cat.stalenessBadge(now - 2 * 3600e3, now).level, 'fresh');

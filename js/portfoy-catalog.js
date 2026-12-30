@@ -13,7 +13,6 @@
   const CATALOG_VERSION = 1;
   const CATALOG_TTL_MS = 7 * 24 * 3600 * 1000;
 
-  const OVERRIDE_KEY = "portfoy_price_override";
   const META_KEY = "portfoy_price_meta";
 
   const BIST_URL = "https://raw.githubusercontent.com/cemsinano/pykap/master/pykap/data/bist_companies_general.json";
@@ -138,7 +137,6 @@
   // ---------------------------------------------------------------------------
   async function fetchTextSmart(url, timeoutMs) {
     const tm = timeoutMs || 14000;
-    // 1) Android CapacitorHttp (native, CORS yok)
     if (
       global.Capacitor &&
       global.Capacitor.Plugins &&
@@ -158,7 +156,6 @@
       } catch (e) {}
     }
 
-    // 2) Doğrudan fetch (CORS-açık uçlar için)
     const tryFetch = async (target) => {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const id = ctrl ? setTimeout(() => ctrl.abort(), tm) : null;
@@ -174,7 +171,6 @@
     try {
       return await tryFetch(url);
     } catch (e) {
-      // 3) Web PWA CORS vekil yedekleri
       for (let i = 0; i < PROXY_FALLBACKS.length; i++) {
         try {
           const txt = await tryFetch(PROXY_FALLBACKS[i](url));
@@ -293,7 +289,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Manuel Fiyat Override & Veri Kalitesi (Bayat Eşiği: >24s sarı, >7g kırmızı)
+  // 6. Veri Kalitesi Meta & Bayat Eşiği (>24s sarı, >7g kırmızı)
   // ---------------------------------------------------------------------------
   function readJson(key) {
     try {
@@ -310,35 +306,6 @@
     } catch (e) {}
   }
 
-  function getOverride(sym) {
-    if (!sym) return null;
-    const all = readJson(OVERRIDE_KEY);
-    const rec = all[String(sym).toUpperCase()];
-    return rec && Number(rec.price) > 0 ? { price: Number(rec.price), ts: Number(rec.ts) || 0 } : null;
-  }
-
-  function setOverride(sym, price) {
-    const k = String(sym || "").trim().toUpperCase();
-    if (!k) return false;
-    const all = readJson(OVERRIDE_KEY);
-    const val = Number(price);
-    if (!(val > 0) || !Number.isFinite(val)) {
-      delete all[k];
-    } else {
-      all[k] = { price: val, ts: Date.now() };
-    }
-    writeJson(OVERRIDE_KEY, all);
-    return true;
-  }
-
-  function clearOverride(sym) {
-    const k = String(sym || "").trim().toUpperCase();
-    if (!k) return;
-    const all = readJson(OVERRIDE_KEY);
-    delete all[k];
-    writeJson(OVERRIDE_KEY, all);
-  }
-
   function recordPriceMeta(sym, src, ts) {
     const k = String(sym || "").trim().toUpperCase();
     if (!k) return;
@@ -350,17 +317,6 @@
   function getPriceMeta(sym) {
     const all = readJson(META_KEY);
     return all[String(sym || "").toUpperCase()] || null;
-  }
-
-  function resolvePrice(sym, autoPrice) {
-    const ov = getOverride(sym);
-    if (ov && ov.price > 0) return { price: ov.price, manual: true, ts: ov.ts, src: "Manuel" };
-    const ap = Number(autoPrice);
-    if (ap > 0 && Number.isFinite(ap)) {
-      const m = getPriceMeta(sym);
-      return { price: ap, manual: false, ts: m ? m.ts : 0, src: m ? m.src : "" };
-    }
-    return { price: null, manual: false, ts: 0, src: "" };
   }
 
   function stalenessBadge(ts, nowMs) {
@@ -383,7 +339,34 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 7. UI: Otomatik Tamamlama (#sym), Ayarlar Katalog Kartı & Veri Kalitesi Paneli
+  // 7. Programatik Seçim (setSym): Pazar/Para Birimi + Input Değerini Güvenle Doldurur
+  // ---------------------------------------------------------------------------
+  function setSymSelection(els, item) {
+    const { symIn, mktSel, curSel } = els;
+    if (!symIn || !item || !item.sym) return;
+    const sym = String(item.sym).trim().toUpperCase();
+    const mkt = item.mkt === "BIST" || item.mkt === "ABD" ? item.mkt : "";
+    const cur = item.cur === "TRY" || item.cur === "USD" ? item.cur : (mkt === "ABD" ? "USD" : mkt === "BIST" ? "TRY" : "");
+
+    // KRİTİK SIRA: #mkt2 change olayı index.html'de clearLower() çağırıp #sym'yi siler.
+    // Önce pazarı değiştirip event'i tetikle, SONRA #sym ve #cur değerlerini ata!
+    if (mktSel && mkt && mktSel.value !== mkt) {
+      mktSel.value = mkt;
+      mktSel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    symIn.value = sym;
+    symIn.dataset.selectedSym = sym;
+    if (item.name) symIn.dataset.selectedName = item.name;
+    if (curSel && cur && curSel.value !== cur) {
+      curSel.value = cur;
+      curSel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    symIn.dispatchEvent(new Event("input", { bubbles: true }));
+    symIn.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. UI: Otomatik Tamamlama (#sym), Ayarlar Katalog Kartı & Veri Kalitesi Paneli
   // ---------------------------------------------------------------------------
   function attachAutocomplete() {
     const symIn = document.getElementById("sym");
@@ -392,8 +375,18 @@
     if (!symIn || symIn.dataset.pfAcAttached) return;
     symIn.dataset.pfAcAttached = "1";
 
+    // Yerel Android <datalist id="heldList"> çakışmasını kapat
+    symIn.removeAttribute("list");
+    symIn.setAttribute("autocomplete", "off");
+
     const wrap = symIn.parentElement;
-    if (wrap) wrap.style.position = "relative";
+    if (wrap) {
+      wrap.style.position = "relative";
+      wrap.style.overflow = "visible";
+    }
+    const card = symIn.closest(".card");
+    if (card) card.style.overflow = "visible";
+
     const listEl = document.createElement("div");
     listEl.id = "pfSymAc";
     listEl.className = "pf-ac-list";
@@ -401,23 +394,29 @@
     listEl.hidden = true;
     wrap.appendChild(listEl);
 
+    let suppressNextInput = false;
     const hide = () => { listEl.hidden = true; };
 
-    const pick = (sym, mkt, cur) => {
-      symIn.value = sym;
-      if (mktSel && (mkt === "BIST" || mkt === "ABD")) {
-        mktSel.value = mkt;
-        mktSel.dispatchEvent(new Event("change", { bubbles: true }));
+    const positionDropdown = () => {
+      if (!card || !wrap) return;
+      const cRect = card.getBoundingClientRect();
+      const wRect = wrap.getBoundingClientRect();
+      if (cRect.width > 0 && wRect.width > 0) {
+        const leftShift = Math.max(0, wRect.left - cRect.left - 12);
+        listEl.style.left = (-leftShift) + "px";
+        listEl.style.width = Math.max(wRect.width, cRect.width - 24) + "px";
       }
-      if (curSel && (cur === "TRY" || cur === "USD")) {
-        curSel.value = cur;
-        curSel.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      symIn.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    const pick = (sym, mkt, cur, name) => {
+      suppressNextInput = true;
+      setSymSelection({ symIn, mktSel, curSel }, { sym, mkt, cur, name });
       hide();
+      setTimeout(() => { suppressNextInput = false; }, 50);
     };
 
     const renderList = () => {
+      if (suppressNextInput) return;
       const val = symIn.value.trim();
       if (!val) { hide(); return; }
       const mkt = mktSel ? mktSel.value : "ALL";
@@ -429,8 +428,9 @@
         html += hits
           .map(
             (h) =>
-              `<button type="button" class="pf-ac-item" data-sym="${h.sym}" data-mkt="${h.mkt}" data-cur="${h.cur}">` +
-              `<b>${h.sym}</b> <span class="pf-ac-tag">${h.mkt}</span>` +
+              `<button type="button" class="pf-ac-item" data-sym="${h.sym}" data-mkt="${h.mkt}" data-cur="${h.cur}" data-name="${h.name.replace(/"/g, "&quot;")}">` +
+              `<span class="pf-ac-sym">${h.sym}</span>` +
+              `<span class="pf-ac-tag">${h.mkt}</span>` +
               `<span class="pf-ac-name">${h.name.replace(/</g, "&lt;")}</span></button>`
           )
           .join("");
@@ -439,22 +439,37 @@
       }
       if (!hits.some((h) => h.sym === upper)) {
         html +=
-          `<button type="button" class="pf-ac-item pf-ac-manual" data-sym="${upper}" data-mkt="" data-cur="">` +
+          `<button type="button" class="pf-ac-item pf-ac-manual" data-sym="${upper}" data-mkt="" data-cur="" data-name="">` +
           `+ <b>${upper.replace(/</g, "&lt;")}</b> — Katalogda yok, yine de ekle</button>`;
       }
       listEl.innerHTML = html;
+      positionDropdown();
       listEl.hidden = false;
     };
 
     symIn.addEventListener("input", renderList);
-    symIn.addEventListener("focus", renderList);
-    listEl.addEventListener("mousedown", (e) => {
+    symIn.addEventListener("focus", () => {
+      renderList();
+      try { symIn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+    });
+    if (typeof global.addEventListener === "function") {
+      global.addEventListener("resize", () => {
+        if (!listEl.hidden) positionDropdown();
+      });
+    }
+
+    // pointerdown: mobil dokunma ve masaüstü tıklamayı blur'dan ÖNCE yakalar
+    const onSelect = (e) => {
       const btn = e.target.closest(".pf-ac-item");
       if (!btn) return;
       e.preventDefault();
-      pick(btn.dataset.sym, btn.dataset.mkt, btn.dataset.cur);
-    });
-    document.addEventListener("click", (e) => {
+      e.stopPropagation();
+      pick(btn.dataset.sym, btn.dataset.mkt, btn.dataset.cur, btn.dataset.name);
+    };
+    listEl.addEventListener("pointerdown", onSelect);
+    listEl.addEventListener("click", onSelect);
+
+    document.addEventListener("pointerdown", (e) => {
       if (!wrap.contains(e.target)) hide();
     });
   }
@@ -470,21 +485,17 @@
     const now = Date.now();
     box.innerHTML = snap.open
       .map((s) => {
-        const ov = getOverride(s.sym);
         const raw = s.raw || {};
         const meta = getPriceMeta(s.sym);
-        const ts = ov ? ov.ts : raw.at || (meta ? meta.ts : 0);
-        const src = ov ? "Manuel" : raw.src || (meta ? meta.src : "—");
-        const st = ov ? { label: "Manuel", cls: "pf-badge-manual" } : stalenessBadge(ts, now);
+        const ts = raw.at || (meta ? meta.ts : 0);
+        const src = raw.src || (meta ? meta.src : "—");
+        const st = stalenessBadge(ts, now);
         const prStr = s.price > 0 ? Number(s.price).toLocaleString("tr-TR", { maximumFractionDigits: 4 }) : "—";
         return (
           `<div class="pf-q-row">` +
           `<div class="pf-q-main"><b>${s.sym}</b> <span class="mut sm">${prStr} ${s.cur}</span>` +
           `<div class="mut sm">Kaynak: ${String(src).replace(/</g, "&lt;")} · <span class="pf-badge ${st.cls}">${st.label}</span></div></div>` +
-          `<div class="pf-q-acts">` +
-          `<button type="button" class="s pf-q-btn" data-ov-sym="${s.sym}">Manuel</button>` +
-          (ov ? `<button type="button" class="s pf-q-btn" data-ov-clr="${s.sym}">Sıfırla</button>` : "") +
-          `</div></div>`
+          `</div>`
         );
       })
       .join("");
@@ -505,9 +516,9 @@
       '  <div id="pfCatStatus" class="mut sm">Katalog kontrol ediliyor…</div>',
       '  <div class="btns" style="margin-top:8px"><button type="button" class="s" id="pfCatRefreshBtn">🔄 Hisse Listesini Güncelle</button></div>',
       '</div>',
-      '<h3>Veri Kalitesi Paneli &amp; Manuel Fiyat</h3>',
+      '<h3>Veri Kalitesi Paneli</h3>',
       '<div class="card">',
-      '  <div class="mut sm" style="margin-bottom:8px">Her varlığın kaynak, güncellik ve manuel fiyat durumu. Manuel fiyat otomatik güncellemede ezilmez.</div>',
+      '  <div class="mut sm" style="margin-bottom:8px">Her varlığın fiyat kaynağı ve son güncelleme durumu.</div>',
       '  <div id="pfQualityRows"><div class="mut sm">Yükleniyor…</div></div>',
       '</div>'
     ].join("\n");
@@ -539,39 +550,6 @@
         } finally {
           btn.disabled = false;
           btn.textContent = "🔄 Hisse Listesini Güncelle";
-        }
-      });
-    }
-
-    const qBox = document.getElementById("pfQualityRows");
-    if (qBox) {
-      qBox.addEventListener("click", async (e) => {
-        const setBtn = e.target.closest("[data-ov-sym]");
-        const clrBtn = e.target.closest("[data-ov-clr]");
-        const snap = typeof global.__pfPriceSnapshot === "function" ? global.__pfPriceSnapshot() : null;
-        if (setBtn) {
-          const sym = setBtn.dataset.ovSym;
-          const curOv = getOverride(sym);
-          let valStr = null;
-          if (global.PortfoyGuard && global.PortfoyGuard.dialog) {
-            valStr = await global.PortfoyGuard.dialog.prompt(
-              sym + " — Manuel Fiyat",
-              "Bu hisse için sabit fiyat girin (otomatik güncelleme bu değeri ezmez):",
-              curOv ? String(curOv.price) : ""
-            );
-          }
-          if (valStr !== null && valStr !== "") {
-            const num = Number(String(valStr).replace(",", "."));
-            if (num > 0 && Number.isFinite(num)) {
-              setOverride(sym, num);
-              renderQualityPanel();
-              if (snap && typeof snap.render === "function") snap.render();
-            }
-          }
-        } else if (clrBtn) {
-          clearOverride(clrBtn.dataset.ovClr);
-          renderQualityPanel();
-          if (snap && typeof snap.render === "function") snap.render();
         }
       });
     }
@@ -608,12 +586,9 @@
     searchCatalog,
     updateCatalog,
     loadCatalogFromDb,
-    getOverride,
-    setOverride,
-    clearOverride,
+    setSymSelection,
     recordPriceMeta,
     getPriceMeta,
-    resolvePrice,
     stalenessBadge,
     renderQualityPanel,
     getMemoryCatalog: () => memCatalog.slice()
