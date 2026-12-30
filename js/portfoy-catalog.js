@@ -554,75 +554,62 @@
     });
   }
 
-  function injectSettingsPanels() {
-    const sheetEl = document.getElementById("sheet");
-    if (!sheetEl || document.getElementById("pfCatalogCard")) return;
-    const sheetCard = sheetEl.closest(".card");
-    const target = sheetCard && sheetCard.previousElementSibling ? sheetCard.previousElementSibling : sheetCard;
-    if (!target || !target.parentElement) return;
-
-    const frag = document.createElement("div");
-    frag.id = "pfCatalogCard";
-    frag.innerHTML = [
-      '<h3>Hisse Kataloğu (BIST + ABD + Avrupa)</h3>',
-      '<div class="card">',
-      '  <div id="pfCatStatus" class="mut sm">Katalog kontrol ediliyor…</div>',
-      '  <div class="btns" style="margin-top:8px"><button type="button" class="s" id="pfCatRefreshBtn">🔄 Hisse Listesini Güncelle</button></div>',
-      '</div>'
-    ].join("\n");
-    target.parentElement.insertBefore(frag, target);
-
-    const updateStatusText = () => {
-      const st = document.getElementById("pfCatStatus");
-      if (!st) return;
-      if (!memMeta || !memCatalog.length) {
-        st.textContent = `Avrupa seed (${getEuSeedCatalog().length}) hazır; tam BIST+ABD listesi için 'Hisse Listesini Güncelle' butonuna dokunun.`;
-      } else {
-        const dt = new Date(memMeta.updatedAt).toLocaleString("tr-TR");
-        st.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}, Avrupa: ${memMeta.euCount || getEuSeedCatalog().length}) · Son güncelleme: ${dt}`;
-      }
-    };
-
-    const btn = document.getElementById("pfCatRefreshBtn");
-    if (btn) {
-      btn.addEventListener("click", async () => {
-        btn.disabled = true;
-        btn.textContent = "⏳ Güncelleniyor…";
-        try {
-          const res = await updateCatalog(true);
-          updateStatusText();
-          if (res.errors && res.errors.length && !res.items.length) {
-            const st = document.getElementById("pfCatStatus");
-            if (st) st.textContent = "Katalog indirilemedi (çevrimdışı veya ağ hatası).";
-          }
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "🔄 Hisse Listesini Güncelle";
-        }
-      });
+  let _toastTimer = null;
+  function showCatalogToast(text, bad) {
+    if (typeof global.msg === "function") return global.msg(text, bad);
+    if (typeof document === "undefined") return;
+    const m = document.getElementById("msg");
+    if (!m) return;
+    m.textContent = text || "";
+    m.className = bad ? "err" : "ok";
+    m.style.display = text ? "block" : "none";
+    if (_toastTimer) clearTimeout(_toastTimer);
+    if (text) {
+      _toastTimer = setTimeout(() => {
+        m.style.display = "none";
+      }, bad ? 5000 : 3500);
     }
+  }
 
-    updateStatusText();
+  function attachMarketRefreshButton(btnEl, opts) {
+    const btn = btnEl || (typeof document !== "undefined" ? document.getElementById("pfMktRefreshBtn") : null);
+    if (!btn || (btn.dataset && btn.dataset.pfCatBound === "1")) return false;
+    if (btn.dataset) btn.dataset.pfCatBound = "1";
+    const runUpdate = (opts && opts.updateFn) || (() => updateCatalog(true));
+    const notify = (opts && opts.toastFn) || showCatalogToast;
+
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      if (btn.classList) btn.classList.add("is-spinning");
+      try {
+        const res = await runUpdate();
+        const remoteFailed = res && Array.isArray(res.errors) && res.errors.length >= 2 && !res.bistCount && !res.usCount;
+        if (!res || remoteFailed) {
+          notify("Güncellenemedi, önbellek kullanılıyor", true);
+        } else {
+          const total = (res.items && res.items.length) || memCatalog.length || 0;
+          notify(`Hisse listesi güncellendi — ${total} sembol`, false);
+        }
+      } catch (e) {
+        notify("Güncellenemedi, önbellek kullanılıyor", true);
+      } finally {
+        btn.disabled = false;
+        if (btn.classList) btn.classList.remove("is-spinning");
+      }
+    });
+    return true;
   }
 
   async function bootCatalog() {
     memCatalog = getEuSeedCatalog();
     attachAutocomplete();
-    injectSettingsPanels();
+    attachMarketRefreshButton();
     try {
       await loadCatalogFromDb();
     } catch (e) {}
-    const st = document.getElementById("pfCatStatus");
-    if (st && memMeta && memCatalog.length) {
-      st.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}, Avrupa: ${memMeta.euCount || getEuSeedCatalog().length}) · Son güncelleme: ${new Date(memMeta.updatedAt).toLocaleString("tr-TR")}`;
-    }
     if ((!memMeta || memMeta.version !== CATALOG_VERSION) && typeof navigator !== "undefined" && navigator.onLine) {
-      updateCatalog(false).then(() => {
-        const s2 = document.getElementById("pfCatStatus");
-        if (s2 && memMeta && memCatalog.length) {
-          s2.textContent = `Kayıtlı: ${memMeta.total} sembol (BIST: ${memMeta.bistCount || 0}, ABD: ${memMeta.usCount || 0}, Avrupa: ${memMeta.euCount || getEuSeedCatalog().length}) · Son güncelleme: ${new Date(memMeta.updatedAt).toLocaleString("tr-TR")}`;
-        }
-      }).catch(() => {});
+      updateCatalog(false).catch(() => {});
     }
   }
 
@@ -636,6 +623,7 @@
     updateCatalog,
     loadCatalogFromDb,
     setSymSelection,
+    attachMarketRefreshButton,
     recordPriceMeta,
     getPriceMeta,
     getMemoryCatalog: () => memCatalog.slice()

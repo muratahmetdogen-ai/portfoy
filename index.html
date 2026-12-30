@@ -3833,7 +3833,7 @@ try {
  <div class="card"><div class="g2">
   <div><label for="side">İşlem</label><select id="side"><option value="buy">Alış</option><option value="sell">Satış</option><option value="div">Temettü</option><option value="bonus">Bedelsiz Sermaye Artırımı</option><option value="rights">Bedelli Sermaye Artırımı</option><option value="cdep">Nakit Yatır</option><option value="cwd">Nakit Çek</option></select></div>
   <div><label for="dt">Tarih</label><input id="dt" type="date"></div>
-  <div class="full"><label for="mkt2">Pazar</label><select id="mkt2"><option value="BIST">BIST Hisseleri</option><option value="ABD">ABD Hisseleri</option><option value="Avrupa">Avrupa Hisseleri</option><option value="Fon">Fonlar</option><option value="Altın">Altın</option><option value="Kripto">Kripto</option><option value="Döviz">Döviz</option><option value="Nakit" hidden>Nakit</option></select><div class="fx-mkt-hint" id="fxMktHint" style="display:none">Döviz yatırımı içindir. Yabancı hisse almak için ‘Nakit Yatır → USD/EUR’ seçin.</div></div>
+  <div class="full pf-mkt-wrap"><div class="pf-mkt-row"><label class="pf-mkt-lbl" for="mkt2">Pazar</label><select id="mkt2"><option value="BIST">BIST Hisseleri</option><option value="ABD">ABD Hisseleri</option><option value="Avrupa">Avrupa Hisseleri</option><option value="Fon">Fonlar</option><option value="Altın">Altın</option><option value="Kripto">Kripto</option><option value="Döviz">Döviz</option><option value="Nakit" hidden>Nakit</option></select><button type="button" id="pfMktRefreshBtn" class="pf-mkt-refresh" aria-label="Hisse listesini güncelle" title="Hisse listesini güncelle">↻</button></div><div class="fx-mkt-hint" id="fxMktHint" style="display:none">Döviz yatırımı içindir. Yabancı hisse almak için ‘Nakit Yatır → USD/EUR’ seçin.</div></div>
   <div><label id="symL" for="sym">Hisse Kodu</label><input id="sym" list="heldList" placeholder="örn. THYAO" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><select id="symSel" style="display:none" aria-label="Hisse veya varlık seç"></select><datalist id="heldList"></datalist></div>
   <div><label for="cur">Para Birimi</label><select id="cur"><option value="TRY">TL (₺)</option><option value="USD">Dolar ($)</option><option value="EUR">Euro (€)</option></select></div>
   <div class="full" id="secInWrap"><label for="secIn">Sektör <span class="mut sm">(isteğe bağlı · otomatik dolar)</span></label><input id="secIn" list="secList" placeholder="örn. Teknoloji, Enerji, Bankacılık" autocomplete="off"></div>
@@ -7671,7 +7671,7 @@ function _formUI() {
   if (cashOp) mo.value = 'Nakit';
   else if (!allow.includes(mo.value)) mo.value = 'BIST';
   const m = mo.value;
-  mo.parentElement.style.display = cashOp ? 'none' : '';
+  (mo.closest('.pf-mkt-wrap') || mo.parentElement).style.display = cashOp ? 'none' : '';
   const sm =
       !cashOp &&
       (sd === 'sell' ||

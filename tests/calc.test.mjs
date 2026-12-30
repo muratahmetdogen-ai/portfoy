@@ -553,3 +553,54 @@ test('19. Ondalık lot/fiyat: parseDec (virgül/nokta, 6-8 hane) ve kesirli AAPL
   assert.equal(validateLot('1', '0').ok, false);
 });
 
+test('20. v88 UI: Ayarlarda Hisse Kataloğu paneli yok, Pazar yanındaki ↻ butonu güncellemeyi ve toast mesajını tetikler', async () => {
+  const catSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-catalog.js'), 'utf8');
+  assert.doesNotMatch(catSrc, /injectSettingsPanels|pfCatalogCard|pfCatRefreshBtn|pfCatStatus/);
+  assert.match(html, /class="pf-mkt-row"[\s\S]*class="pf-mkt-lbl"[\s\S]*id="mkt2"[\s\S]*id="pfMktRefreshBtn"[\s\S]*aria-label="Hisse listesini güncelle"/);
+
+  const cat = loadCatalog();
+  let calls = 0;
+  const toasts = [];
+  const listeners = {};
+  const clsSet = new Set();
+  const fakeBtn = {
+    disabled: false,
+    dataset: {},
+    classList: { add: c => clsSet.add(c), remove: c => clsSet.delete(c) },
+    addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); }
+  };
+  cat.attachMarketRefreshButton(fakeBtn, {
+    updateFn: async () => {
+      calls++;
+      assert.equal(fakeBtn.disabled, true);
+      assert.equal(clsSet.has('is-spinning'), true);
+      return { items: new Array(1200), bistCount: 800, usCount: 330, errors: [] };
+    },
+    toastFn: (msgText, bad) => toasts.push({ msgText, bad })
+  });
+  await listeners.click[0]();
+  assert.equal(calls, 1);
+  assert.equal(fakeBtn.disabled, false);
+  assert.equal(clsSet.has('is-spinning'), false);
+  assert.equal(toasts[0].msgText, 'Hisse listesi güncellendi — 1200 sembol');
+  assert.equal(toasts[0].bad, false);
+
+  // Hata durumunda önbellek mesajı
+  const errToasts = [];
+  const listeners2 = {};
+  const fakeBtn2 = {
+    disabled: false,
+    dataset: {},
+    classList: { add: () => {}, remove: () => {} },
+    addEventListener: (ev, fn) => { (listeners2[ev] ||= []).push(fn); }
+  };
+  cat.attachMarketRefreshButton(fakeBtn2, {
+    updateFn: async () => ({ items: new Array(70), bistCount: 0, usCount: 0, errors: ['bist', 'us'] }),
+    toastFn: (msgText, bad) => errToasts.push({ msgText, bad })
+  });
+  await listeners2.click[0]();
+  assert.equal(errToasts[0].msgText, 'Güncellenemedi, önbellek kullanılıyor');
+  assert.equal(errToasts[0].bad, true);
+});
+
+
