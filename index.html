@@ -17119,36 +17119,170 @@ function imDot(im) {
       : '<span class="ndl" title="Düşük etkili"></span>';
 }
 
+const EV_CUR_TR = {
+  USD: 'ABD',
+  EUR: 'Euro Bölgesi',
+  TRY: 'Türkiye',
+  GBP: 'İngiltere',
+  JPY: 'Japonya',
+  CNY: 'Çin',
+  CHF: 'İsviçre',
+  CAD: 'Kanada',
+  AUD: 'Avustralya',
+  NZD: 'Yeni Zelanda'
+};
+
+const EV_TR_DICT = [
+  [/\bfed\b.*\binterest rate decision\b/i, 'Fed Faiz Kararı'],
+  [/\becb\b.*\binterest rate decision\b/i, 'AMB (ECB) Faiz Kararı'],
+  [/\bboe\b.*\binterest rate decision\b/i, 'İngiltere MB (BoE) Faiz Kararı'],
+  [/\bboj\b.*\binterest rate decision\b/i, 'Japonya MB (BoJ) Faiz Kararı'],
+  [/\b(?:tcmb|cbrt)\b.*\binterest rate decision\b/i, 'TCMB Faiz Kararı'],
+  [/\binterest rate decision\b/i, 'Faiz Kararı'],
+  [/\bfomc minutes\b/i, 'FOMC Tutanakları'],
+  [/\bfomc\b.*\bstatement\b/i, 'FOMC Açıklaması'],
+  [/\bfomc\b.*\bpress conference\b/i, 'FOMC Basın Toplantısı'],
+  [/\bmonetary policy\b.*\bstatement\b/i, 'Para Politikası Açıklaması'],
+  [/\bmonetary policy\b.*\bminutes\b/i, 'Para Politikası Tutanakları'],
+  [/\bnon[- ]?farm payrolls\b/i, 'Tarım Dışı İstihdam'],
+  [/\badp\b.*\bemployment change\b/i, 'ADP Özel Sektör İstihdam Değişimi'],
+  [/\bemployment change\b/i, 'İstihdam Değişimi'],
+  [/\bunemployment rate\b/i, 'İşsizlik Oranı'],
+  [/\bunemployment change\b/i, 'İşsizlik Değişimi'],
+  [/\binitial jobless claims\b/i, 'İlk İşsizlik Başvuruları'],
+  [/\bcontinuing jobless claims\b/i, 'Devam Eden İşsizlik Başvuruları'],
+  [/\bjobless claims\b/i, 'İşsizlik Başvuruları'],
+  [/\bjolts job openings\b/i, 'JOLTS Açık İş Pozisyonları'],
+  [/\baverage hourly earnings\b/i, 'Ortalama Saatlik Kazançlar'],
+  [/\baverage earnings\b/i, 'Ortalama Kazançlar'],
+  [/\blabor force participation rate\b/i, 'İşgücüne Katılım Oranı'],
+  [/\bcore cpi\b/i, 'Çekirdek TÜFE'],
+  [/\bconsumer price index\b|\bcpi\b/i, 'TÜFE'],
+  [/\bcore ppi\b/i, 'Çekirdek ÜFE'],
+  [/\bproducer price index\b|\bppi\b/i, 'ÜFE'],
+  [/\bcore pce price index\b|\bcore pce\b/i, 'Çekirdek PCE Fiyat Endeksi'],
+  [/\bpce price index\b/i, 'PCE Fiyat Endeksi'],
+  [/\bcore inflation rate\b|\bcore inflation\b/i, 'Çekirdek Enflasyon'],
+  [/\binflation rate\b/i, 'Enflasyon Oranı'],
+  [/\bgdp growth rate\b|\bgdp annualized\b|\bgdp\b/i, 'GSYİH'],
+  [/\bcore retail sales\b/i, 'Çekirdek Perakende Satışlar'],
+  [/\bretail sales\b/i, 'Perakende Satışlar'],
+  [/\bindustrial production\b/i, 'Sanayi Üretimi'],
+  [/\bindustrial confidence\b/i, 'Sanayi Güveni'],
+  [/\bism manufacturing pmi\b/i, 'ISM İmalat PMI'],
+  [/\bism services pmi\b|\bism non-manufacturing pmi\b/i, 'ISM Hizmet PMI'],
+  [/\bmanufacturing pmi\b/i, 'İmalat PMI'],
+  [/\bservices pmi\b/i, 'Hizmet PMI'],
+  [/\bcomposite pmi\b/i, 'Bileşik PMI'],
+  [/\bconstruction pmi\b/i, 'İnşaat PMI'],
+  [/\bconsumer confidence\b/i, 'Tüketici Güveni'],
+  [/\bconsumer sentiment\b/i, 'Tüketici Hissiyatı'],
+  [/\beconomic confidence index\b|\beconomic sentiment\b/i, 'Ekonomik Güven Endeksi'],
+  [/\bbusiness confidence\b|\bbusiness climate\b/i, 'İş Dünyası Güveni'],
+  [/\bzew economic sentiment\b/i, 'ZEW Ekonomik Hissiyat'],
+  [/\bifo business climate\b/i, 'IFO İş Ortamı Endeksi'],
+  [/\bdurable goods orders\b/i, 'Dayanıklı Mal Siparişleri'],
+  [/\bfactory orders\b/i, 'Fabrika Siparişleri'],
+  [/\bhousing starts\b/i, 'Konut Başlangıçları'],
+  [/\bbuilding permits\b/i, 'İnşaat İzinleri'],
+  [/\bexisting home sales\b/i, 'Mevcut Konut Satışları'],
+  [/\bnew home sales\b/i, 'Yeni Konut Satışları'],
+  [/\bpending home sales\b/i, 'Askıdaki Konut Satışları'],
+  [/\bhouse price index\b/i, 'Konut Fiyat Endeksi'],
+  [/\bgoods trade balance\b/i, 'Mal Ticareti Dengesi'],
+  [/\btrade balance\b/i, 'Dış Ticaret Dengesi'],
+  [/\bcurrent account\b/i, 'Cari İşlemler Dengesi'],
+  [/\bbudget balance\b|\bfederal budget balance\b/i, 'Bütçe Dengesi'],
+  [/\bcapacity utilization\b/i, 'Kapasite Kullanım Oranı'],
+  [/\bcrude oil inventories\b|\bcrude oil stocks\b/i, 'Ham Petrol Stokları'],
+  [/\bnatural gas storage\b/i, 'Doğalgaz Stokları'],
+  [/\bbond auction\b|\bnote auction\b|\bbill auction\b/i, 'Tahvil İhalesi'],
+  [/\bbank holiday\b/i, 'Resmi Tatil (Piyasa Kapalı)'],
+  [/\bm2 money supply\b/i, 'M2 Para Arzı'],
+  [/\bforeign exchange reserves\b/i, 'Döviz Rezervleri'],
+  [/\bexports\b/i, 'İhracat'],
+  [/\bimports\b/i, 'İthalat']
+];
+
+function evTranslate(ti) {
+  const raw = String(ti || '').trim();
+  if (!raw) return '';
+  let suf = '';
+  if (/\(yoy\)|\by\/y\b|\byoy\b/i.test(raw)) suf += ' (Yıllık)';
+  else if (/\(mom\)|\bm\/m\b|\bmom\b/i.test(raw)) suf += ' (Aylık)';
+  else if (/\(qoq\)|\bq\/q\b|\bqoq\b/i.test(raw)) suf += ' (Çeyreklik)';
+  if (/\bprelim(?:inary)?\b|\bflash\b/i.test(raw)) suf += ' (Öncü)';
+  else if (/\bfinal\b/i.test(raw)) suf += ' (Nihai)';
+  for (const [re, tr] of EV_TR_DICT) {
+    if (re.test(raw)) return tr + suf;
+  }
+  return raw;
+}
+
+function evClassify(ti) {
+  const t = String(ti || '').toLowerCase();
+  // 1) NEUTRAL: yönü bağlama bağlı göstergeler (faiz, tutanak, konuşma, ihale, enerji stokları)
+  if (
+    /interest rate|faiz karar|fomc|monetary policy|para politikas|minutes|tutanak|speech|speaks|konuşma|press conference|basın toplantı|auction|ihale|crude oil|petrol stok|natural gas|doğalgaz stok|eia |api |bank holiday|resmi tatil|money supply|para arzı/.test(
+      t
+    )
+  ) {
+    return 'NEUTRAL';
+  }
+  // 2) INVERSE: düşük = iyi (işsizlik, enflasyon, açık)
+  if (
+    /unemployment|işsizlik|jobless claims|işsizlik başvuru|\bcpi\b|\bppi\b|\bpce\b|inflation|enflasyon|tüfe|üfe|deficit|açığı/.test(
+      t
+    )
+  ) {
+    return 'INVERSE';
+  }
+  // 3) NORMAL: yüksek = iyi (büyüme, istihdam, PMI, güven, satış, denge)
+  if (
+    /\bgdp\b|gsyih|gsyh|retail sales|perakende|industrial production|sanayi üretim|industrial confidence|sanayi güven|\bpmi\b|consumer confidence|consumer sentiment|tüketici güven|tüketici hissiyat|economic confidence|economic sentiment|ekonomik güven|business confidence|business climate|iş dünyası güven|employment change|istihdam değişim|non[- ]?farm|payrolls|tarım dışı|average.*earnings|ortalama.*kazanç|durable goods|dayanıklı mal|factory orders|fabrika sipariş|housing starts|building permits|home sales|konut|trade balance|dış ticaret dengesi|mal ticareti dengesi|current account|cari işlemler|budget balance|bütçe dengesi|capacity utilization|kapasite kullanım|zew|ifo|jolts/.test(
+      t
+    )
+  ) {
+    return 'NORMAL';
+  }
+  // 4) Bilinmeyen metrik -> güvenli varsayılan NEUTRAL
+  return 'NEUTRAL';
+}
+
 function evVerdict(x) {
   const a = fnum(x.a),
     f = fnum(x.f),
     p = fnum(x.p),
     b = f != null ? f : p,
     rf = f != null ? 'beklentinin' : 'önceki değerin';
-  if (a == null || b == null) return { v: 'nötr', why: '', unk: true };
-  if (Math.abs(a - b) < 1e-9)
+  if (a == null || b == null) return { v: 'nötr', cls: 'NEUTRAL', why: '', unk: true };
+  const cls = evClassify(x.ti);
+  if (cls === 'NEUTRAL') {
+    return { v: 'nötr', cls: 'NEUTRAL', why: 'yönü piyasa bağlamına bağlı (nötr gösterge)' };
+  }
+  if (Math.abs(a - b) < 1e-9) {
     return {
       v: 'nötr',
+      cls,
       why:
         'açıklanan ' +
         (f != null ? 'beklentiyle' : 'önceki değerle') +
         ' aynı — fiyata etkisi sınırlı'
     };
-  const hi = a > b,
-    t = (x.ti || '').toLocaleLowerCase('tr');
-  const ters = /enflasyon|tüfe|üfe|cpi|cpı|ppi|ppı|işsizlik|unemployment|bütçe|açığı|deficit/.test(
-    t
-  );
-  const olumlu = hi !== ters;
+  }
+  const hi = a > b;
+  const olumlu = cls === 'INVERSE' ? !hi : hi;
   return {
     v: olumlu ? 'olumlu' : 'olumsuz',
-    why: ters
-      ? hi
-        ? 'açıklanan ' + rf + ' ÜSTÜNDE — bu veride yüksek değer baskı demek'
-        : 'açıklanan ' + rf + ' ALTINDA — rahatlama sinyali'
-      : hi
-        ? 'açıklanan ' + rf + ' ÜSTÜNDE — güçlenme sinyali'
-        : 'açıklanan ' + rf + ' ALTINDA — zayıflama sinyali'
+    cls,
+    why:
+      cls === 'INVERSE'
+        ? hi
+          ? 'açıklanan ' + rf + ' ÜSTÜNDE — bu veride yüksek değer baskı demek'
+          : 'açıklanan ' + rf + ' ALTINDA — rahatlama sinyali'
+        : hi
+          ? 'açıklanan ' + rf + ' ÜSTÜNDE — güçlenme sinyali'
+          : 'açıklanan ' + rf + ' ALTINDA — zayıflama sinyali'
   };
 }
 
@@ -17190,7 +17324,8 @@ function evRow(x, saatli) {
   const ver = known
     ? `<small class="evv"><b>${vd.v === 'olumlu' ? '▲ İyi' : vd.v === 'olumsuz' ? '▼ Kötü' : '● Nötr'}</b>${vd.why ? ' — ' + vd.why : ''}</small>`
     : '';
-  return `<div class="nev${cl}"><span class="ndt">${hh}</span>${imDot(x.im)}<span class="nfl">${NFL[x.c] || '🌍'}</span><div class="ntt">${esc(x.ti)}${fpx}${ver}</div></div>`;
+  const curLabel = EV_CUR_TR[x.c] ? `<span class="mut sm" style="margin-right:4px">${esc(EV_CUR_TR[x.c])}</span>` : '';
+  return `<div class="nev${cl}"><span class="ndt">${hh}</span>${imDot(x.im)}<span class="nfl">${NFL[x.c] || '🌍'}</span><div class="ntt">${curLabel}${esc(evTranslate(x.ti))}${fpx}${ver}</div></div>`;
 }
 
 function newsRow(x) {
