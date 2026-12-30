@@ -271,74 +271,53 @@ test('10. fxsVal / fxsParse FXStreet actual, consensus, previous, 0/null ve alte
   assert.equal(rows[2].im, 'Medium');
 });
 
-test('11. evRow() actual doluysa gösterir, boşsa Bekleniyor veya _noActual uyarısı verir', () => {
+test('11. evRow() renklendirme/yorum olmadan yalnızca ham veriyi (önceki/beklenti/açıklanan) gösterir', () => {
   const dictMatch = mainJs.match(/const EV_CUR_TR = [\s\S]*?function evTranslate\([\s\S]*?\n\}/);
   assert.ok(dictMatch, 'EV_CUR_TR / evTranslate bloğu bulunamadı');
   const code = `
     const esc = s => String(s || '');
-    const fnum = s => { const m = String(s || '').match(/-?\\d+(?:\\.\\d+)?/); return m ? parseFloat(m[0]) : null; };
     const imDot = () => '';
     const NFL = { USD: '🇺🇸', TRY: '🇹🇷' };
     ${dictMatch[0]}
-    ${extractFn(mainJs, 'evClassify')}
-    ${extractFn(mainJs, 'evVerdict')}
     ${extractFn(mainJs, 'evRow')}
     globalThis.__evRow = evRow;
   `;
-  const ctx = vm.createContext({ Date, Intl, Math, String, RegExp, parseFloat });
+  const ctx = vm.createContext({ Date, Intl, String, RegExp });
   vm.runInContext(code, ctx);
   const past = Date.now() - 3600e3;
   const htmlActual = ctx.__evRow({ t: past, ti: 'CPI YoY', c: 'USD', im: 'High', f: '2.7%', p: '2.6%', a: '0%' }, true);
   assert.match(htmlActual, /açıklanan 0%/);
   assert.match(htmlActual, /ABD/);
   assert.match(htmlActual, /TÜFE \(Yıllık\)/);
+  assert.doesNotMatch(htmlActual, /evg|evr|evy|▲ İyi|▼ Kötü|● Nötr/);
   const htmlWait = ctx.__evRow({ t: past, ti: 'CPI', c: 'USD', im: 'High', f: '2.7%', p: '2.6%', a: '' }, true);
   assert.match(htmlWait, /açıklanan bekleniyor/);
   const htmlNoAct = ctx.__evRow({ t: past, ti: 'CPI', c: 'USD', im: 'High', f: '2.7%', p: '2.6%', a: '', _noActual: true }, true);
   assert.match(htmlNoAct, /kaynak actual verisi sağlamıyor/);
 });
 
-test('12. evClassify / evVerdict metrik tipine göre renk sınıflandırması (INVERSE/NORMAL/NEUTRAL)', () => {
-  const code = `
-    const fnum = s => { const m = String(s || '').match(/-?\\d+(?:\\.\\d+)?/); return m ? parseFloat(m[0]) : null; };
-    ${extractFn(mainJs, 'evClassify')}
-    ${extractFn(mainJs, 'evVerdict')}
-    globalThis.__ev = { evClassify, evVerdict };
-  `;
-  const ctx = vm.createContext({ Math, String, RegExp, parseFloat });
-  vm.runInContext(code, ctx);
-  const { evClassify, evVerdict } = ctx.__ev;
-  // İşsizlik düşük -> olumlu (yeşil)
-  assert.equal(evClassify('Unemployment Rate'), 'INVERSE');
-  assert.equal(evVerdict({ ti: 'Unemployment Rate', a: '3.8%', f: '4.1%' }).v, 'olumlu');
-  assert.equal(evVerdict({ ti: 'Initial Jobless Claims', a: '210K', f: '225K' }).v, 'olumlu');
-  // Enflasyon yüksek -> olumsuz (kırmızı)
-  assert.equal(evVerdict({ ti: 'Core CPI YoY', a: '3.4%', f: '3.1%' }).v, 'olumsuz');
-  // GDP yüksek -> olumlu (yeşil)
-  assert.equal(evClassify('GDP Growth Rate QoQ'), 'NORMAL');
-  assert.equal(evVerdict({ ti: 'GDP Growth Rate QoQ', a: '3.1%', f: '2.6%' }).v, 'olumlu');
-  // Faiz kararı, petrol stokları ve bilinmeyen -> nötr (sarı/gri)
-  assert.equal(evClassify('Fed Interest Rate Decision'), 'NEUTRAL');
-  assert.equal(evVerdict({ ti: 'Fed Interest Rate Decision', a: '4.50%', f: '4.25%' }).v, 'nötr');
-  assert.equal(evClassify('EIA Crude Oil Inventories'), 'NEUTRAL');
-  assert.equal(evVerdict({ ti: 'EIA Crude Oil Inventories', a: '-3.2M', f: '1.0M' }).v, 'nötr');
-  assert.equal(evClassify('Some Custom Exotic Indicator'), 'NEUTRAL');
-  assert.equal(evVerdict({ ti: 'Some Custom Exotic Indicator', a: '55', f: '50' }).v, 'nötr');
-});
-
-test('13. evTranslate popüler metrikleri Türkçeleştirir, eşleşmeyeni İngilizce bırakır', () => {
+test('12. evTranslate tam eşleşme, parçalı çeviri, I/ı güvenliği ve bilinmeyen kelime koruması', () => {
   const dictMatch = mainJs.match(/const EV_CUR_TR = [\s\S]*?function evTranslate\([\s\S]*?\n\}/);
   assert.ok(dictMatch);
   const ctx = vm.createContext({ String, RegExp });
   vm.runInContext(`${dictMatch[0]}; globalThis.__t = { evTranslate, EV_CUR_TR };`, ctx);
   const { evTranslate, EV_CUR_TR } = ctx.__t;
+  // Tam ifade eşleşmeleri
   assert.equal(evTranslate('Non-Farm Payrolls'), 'Tarım Dışı İstihdam');
   assert.equal(evTranslate('Unemployment Rate'), 'İşsizlik Oranı');
   assert.equal(evTranslate('Initial Jobless Claims'), 'İlk İşsizlik Başvuruları');
   assert.equal(evTranslate('Core CPI (YoY)'), 'Çekirdek TÜFE (Yıllık)');
   assert.equal(evTranslate('Fed Interest Rate Decision'), 'Fed Faiz Kararı');
-  assert.equal(evTranslate('EIA Crude Oil Inventories'), 'Ham Petrol Stokları');
-  assert.equal(evTranslate('Some Rare Regional Survey'), 'Some Rare Regional Survey');
+  assert.equal(evTranslate('EIA Crude Oil Inventories'), 'EIA Ham Petrol Stokları');
+  // Kelime-bazlı parçalı çeviri (kompozisyon)
+  assert.equal(evTranslate('Dallas Fed Manufacturing Index (MoM)'), 'Dallas Fed İmalat Endeksi (Aylık)');
+  assert.equal(evTranslate('10-Year Treasury Bond Auction'), '10 Yıllık Hazine Tahvil İhalesi');
+  assert.equal(evTranslate('BoC Monetary Policy Statement'), 'Kanada MB (BoC) Para Politikası Açıklaması');
+  assert.equal(evTranslate('Industrial Production Prelim s.a.'), 'Sanayi Üretimi Öncü (Mevsimsellikten Arındırılmış)');
+  // Bilinmeyen özel isim korunur, bilinen ekler çevrilir
+  assert.equal(evTranslate('Kanto Regional Survey'), 'Kanto Bölgesel Anketi');
+  assert.equal(evTranslate('ZetaXyz'), 'ZetaXyz');
+  // Para birimi -> ülke
   assert.equal(EV_CUR_TR.USD, 'ABD');
   assert.equal(EV_CUR_TR.EUR, 'Euro Bölgesi');
   assert.equal(EV_CUR_TR.TRY, 'Türkiye');
