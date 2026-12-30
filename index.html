@@ -16826,7 +16826,9 @@ async function teFill(items) {
 }
 
 function fxsVal(v, unit, pot) {
-  if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return '';
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'string' && !Number.isFinite(Number(v))) return v.trim();
+  if (!Number.isFinite(Number(v))) return '';
   const p = pot && pot !== 'ZERO' ? String(pot) : '';
   const u = unit ? String(unit) : '';
   if (u === '%') return String(v) + p + '%';
@@ -16836,17 +16838,26 @@ function fxsVal(v, unit, pot) {
 
 function fxsParse(d) {
   const ALLOWED_CUR = new Set(['USD', 'EUR', 'TRY', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD', 'CNY']);
-  const volMap = v => (v === 'HIGH' ? 'High' : v === 'MEDIUM' ? 'Medium' : 'Low');
+  const volMap = v => {
+    const s = String(v || '').toUpperCase();
+    return s === 'HIGH' ? 'High' : s === 'MEDIUM' ? 'Medium' : 'Low';
+  };
   return (Array.isArray(d) ? d : [])
-    .filter(x => x && x.dateUtc && (!x.currencyCode || ALLOWED_CUR.has(x.currencyCode)))
+    .filter(x => {
+      if (!x) return false;
+      const dt = x.dateUtc || x.date;
+      const cur = String(x.currencyCode || x.country || '').toUpperCase();
+      return Boolean(dt) && (!cur || ALLOWED_CUR.has(cur));
+    })
     .map(x => ({
-      t: +new Date(x.dateUtc),
-      ti: String(x.name || '').trim(),
-      c: String(x.currencyCode || '').toUpperCase(),
-      im: volMap(x.volatility),
-      f: fxsVal(x.consensus, x.unit, x.potency),
+      t: +new Date(x.dateUtc || x.date),
+      ti: String(x.name || x.title || '').trim(),
+      c: String(x.currencyCode || x.country || '').toUpperCase(),
+      im: volMap(x.volatility || x.impact),
+      f: fxsVal(x.consensus !== undefined ? x.consensus : x.forecast, x.unit, x.potency),
       p: fxsVal(x.previous, x.unit, x.potency),
-      a: fxsVal(x.actual, x.unit, x.potency)
+      a: fxsVal(x.actual, x.unit, x.potency),
+      src: 'fxstreet'
     }))
     .filter(x => x.t > 0 && x.ti);
 }
@@ -16860,10 +16871,37 @@ async function fxsCal() {
     'https://calendar-api.fxstreet.com/en/api/v1/eventDates/' +
     mon.toISOString().slice(0, 19) + 'Z/' +
     sun.toISOString().slice(0, 19) + 'Z';
+  const hdrs = {
+    Accept: 'application/json',
+    Origin: 'https://www.fxstreet.com',
+    Referer: 'https://www.fxstreet.com/',
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile'
+  };
+  // 1) Android CapacitorHttp (native HTTP: Origin/Referer engeli yok)
+  if (
+    typeof window !== 'undefined' &&
+    window.Capacitor &&
+    window.Capacitor.Plugins &&
+    window.Capacitor.Plugins.CapacitorHttp &&
+    typeof window.Capacitor.Plugins.CapacitorHttp.get === 'function'
+  ) {
+    const r = await window.Capacitor.Plugins.CapacitorHttp.get({
+      url,
+      headers: hdrs,
+      connectTimeout: 12000,
+      readTimeout: 12000
+    });
+    if (r && r.status >= 200 && r.status < 300 && r.data) {
+      const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+      const rows = fxsParse(d);
+      if (rows.length) return rows;
+    }
+  }
+  // 2) Standart fetch (CapacitorHttp patched fetch veya destekleyen ortam)
   const ctrl = new AbortController();
   const tm = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+    const r = await fetch(url, { headers: hdrs, signal: ctrl.signal });
     if (!r.ok) throw new Error('FXStreet HTTP ' + r.status);
     const d = await r.json();
     return fxsParse(d);
@@ -16887,12 +16925,16 @@ async function ffCal() {
       im: x.impact || 'Low',
       f: x.forecast || '',
       p: x.previous || '',
-      a: x.actual || ''
+      a: x.actual || '',
+      src: 'faireconomy'
     }))
     .filter(x => x.t > 0);
   try {
     await teFill(out);
   } catch (e) {}
+  for (const x of out) {
+    if (!x.a) x._noActual = true;
+  }
   return out;
 }
 
@@ -17140,7 +17182,9 @@ function evRow(x, saatli) {
   if (x.a) parts.push('<b>açıklanan ' + esc(x.a) + '</b>');
   const bek =
     !x.a && x.t < Date.now() && (x.f || x.p)
-      ? ' · <span style="opacity:.65">⏳ açıklanan bekleniyor</span>'
+      ? x._noActual
+        ? ' · <span style="opacity:.75;color:#f59e0b">⚠️ kaynak actual verisi sağlamıyor</span>'
+        : ' · <span style="opacity:.65">⏳ açıklanan bekleniyor</span>'
       : '';
   const fpx = parts.length ? `<small>${parts.join(' · ')}${bek}</small>` : '';
   const ver = known

@@ -241,7 +241,7 @@ test('9. aiCfg() emekliye ayrılmış gemini-2.5-flash modelini otomatik gemini-
   assert.equal(JSON.parse(store.get('portfoy_ai')).model, 'gemini-flash-latest');
 });
 
-test('10. fxsVal / fxsParse FXStreet actual, consensus, previous ve 0/null durumlarını doğru ayrıştırır', () => {
+test('10. fxsVal / fxsParse FXStreet actual, consensus, previous, 0/null ve alternatif alan adlarını doğru ayrıştırır', () => {
   const code = `
     ${extractFn(mainJs, 'fxsVal')}
     ${extractFn(mainJs, 'fxsParse')}
@@ -253,14 +253,41 @@ test('10. fxsVal / fxsParse FXStreet actual, consensus, previous ve 0/null durum
   assert.equal(fxsVal(0, '%', 'ZERO'), '0%');
   assert.equal(fxsVal(-162.7, '$', 'B'), '$-162.7B');
   assert.equal(fxsVal(null, '%', 'ZERO'), '');
+  assert.equal(fxsVal('3.2%', null, null), '3.2%');
   const rows = fxsParse([
     { name: 'Economic Confidence Index', currencyCode: 'TRY', dateUtc: '2026-12-28T07:00:00Z', actual: 95.9, consensus: null, previous: 98.4, unit: null, potency: null, volatility: 'LOW' },
-    { name: 'CPI YoY', currencyCode: 'USD', dateUtc: '2026-12-31T13:30:00Z', actual: null, consensus: 2.7, previous: 2.6, unit: '%', potency: 'ZERO', volatility: 'HIGH' }
+    { name: 'CPI YoY', currencyCode: 'USD', dateUtc: '2026-12-31T13:30:00Z', actual: null, consensus: 2.7, previous: 2.6, unit: '%', potency: 'ZERO', volatility: 'HIGH' },
+    { title: 'Industrial Production', country: 'EUR', date: '2026-12-29T09:00:00Z', actual: 0, forecast: 0.2, previous: -0.1, unit: '%', potency: 'ZERO', impact: 'MEDIUM' }
   ]);
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   assert.equal(rows[0].a, '95.9');
   assert.equal(rows[0].p, '98.4');
+  assert.equal(rows[0].src, 'fxstreet');
   assert.equal(rows[1].a, '');
   assert.equal(rows[1].f, '2.7%');
   assert.equal(rows[1].im, 'High');
+  assert.equal(rows[2].a, '0%');
+  assert.equal(rows[2].f, '0.2%');
+  assert.equal(rows[2].im, 'Medium');
+});
+
+test('11. evRow() actual doluysa gösterir, boşsa Bekleniyor veya _noActual uyarısı verir', () => {
+  const code = `
+    const esc = s => String(s || '');
+    const fnum = s => { const m = String(s || '').match(/-?\\d+(?:\\.\\d+)?/); return m ? parseFloat(m[0]) : null; };
+    const imDot = () => '';
+    const NFL = { USD: '🇺🇸', TRY: '🇹🇷' };
+    ${extractFn(mainJs, 'evVerdict')}
+    ${extractFn(mainJs, 'evRow')}
+    globalThis.__evRow = evRow;
+  `;
+  const ctx = vm.createContext({ Date, Intl, Math, String, RegExp, parseFloat });
+  vm.runInContext(code, ctx);
+  const past = Date.now() - 3600e3;
+  const htmlActual = ctx.__evRow({ t: past, ti: 'CPI', c: 'USD', im: 'High', f: '2.7%', p: '2.6%', a: '0%' }, true);
+  assert.match(htmlActual, /açıklanan 0%/);
+  const htmlWait = ctx.__evRow({ t: past, ti: 'CPI', c: 'USD', im: 'High', f: '2.7%', p: '2.6%', a: '' }, true);
+  assert.match(htmlWait, /açıklanan bekleniyor/);
+  const htmlNoAct = ctx.__evRow({ t: past, ti: 'CPI', c: 'USD', im: 'High', f: '2.7%', p: '2.6%', a: '', _noActual: true }, true);
+  assert.match(htmlNoAct, /kaynak actual verisi sağlamıyor/);
 });
