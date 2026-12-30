@@ -3911,7 +3911,7 @@ try {
  <div class="card" id="aiSetCard">
   <div class="sl"><span>Gemini Yorumu</span><span id="aiBadge" class="ai-badge off">Kapalı · Kural tabanlı yorum kullanılıyor</span></div>
   <div style="margin-top:10px"><label for="aiKey">API Anahtarı</label><input id="aiKey" type="password" placeholder="Gemini API anahtarı" autocomplete="off"></div>
-  <div style="margin-top:8px"><label for="aiModel">Model</label><input id="aiModel" type="text" value="gemini-2.5-flash" placeholder="gemini-2.5-flash" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  <div style="margin-top:8px"><label for="aiModel">Model</label><input id="aiModel" type="text" value="gemini-flash-latest" placeholder="gemini-flash-latest" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <div class="btns"><button id="aiSave">Kaydet</button><button class="s" id="aiDel">Sil</button></div>
   <div id="aiSetMsg" class="mut sm" style="margin-top:8px"></div>
   <div class="mut sm" style="margin-top:8px">Gizlilik: Yalnızca portföy özeti (ağırlık, K/Z, risk metrikleri, son sinyaller ve hedefler) gönderilir; işlem geçmişi veya token gönderilmez.</div>
@@ -16825,7 +16825,58 @@ async function teFill(items) {
   } catch (e) {}
 }
 
+function fxsVal(v, unit, pot) {
+  if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return '';
+  const p = pot && pot !== 'ZERO' ? String(pot) : '';
+  const u = unit ? String(unit) : '';
+  if (u === '%') return String(v) + p + '%';
+  if (u === '$' || u === '€' || u === '£' || u === '¥' || u === '₺') return u + String(v) + p;
+  return String(v) + p + (u ? ' ' + u : '');
+}
+
+function fxsParse(d) {
+  const ALLOWED_CUR = new Set(['USD', 'EUR', 'TRY', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD', 'CNY']);
+  const volMap = v => (v === 'HIGH' ? 'High' : v === 'MEDIUM' ? 'Medium' : 'Low');
+  return (Array.isArray(d) ? d : [])
+    .filter(x => x && x.dateUtc && (!x.currencyCode || ALLOWED_CUR.has(x.currencyCode)))
+    .map(x => ({
+      t: +new Date(x.dateUtc),
+      ti: String(x.name || '').trim(),
+      c: String(x.currencyCode || '').toUpperCase(),
+      im: volMap(x.volatility),
+      f: fxsVal(x.consensus, x.unit, x.potency),
+      p: fxsVal(x.previous, x.unit, x.potency),
+      a: fxsVal(x.actual, x.unit, x.potency)
+    }))
+    .filter(x => x.t > 0 && x.ti);
+}
+
+async function fxsCal() {
+  const now = new Date();
+  const dow = (now.getUTCDay() + 6) % 7; // Pazartesi = 0
+  const mon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dow, 0, 0, 0));
+  const sun = new Date(mon.getTime() + 7 * 864e5 - 1000);
+  const url =
+    'https://calendar-api.fxstreet.com/en/api/v1/eventDates/' +
+    mon.toISOString().slice(0, 19) + 'Z/' +
+    sun.toISOString().slice(0, 19) + 'Z';
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+    if (!r.ok) throw new Error('FXStreet HTTP ' + r.status);
+    const d = await r.json();
+    return fxsParse(d);
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
 async function ffCal() {
+  try {
+    const fxRows = await fxsCal();
+    if (fxRows && fxRows.length) return fxRows;
+  } catch (e) {}
   const t = await newsFetch('https://nfs.faireconomy.media/ff_calendar_thisweek.json');
   const d = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1));
   const out = (Array.isArray(d) ? d : [])
@@ -19282,7 +19333,9 @@ function initSync() {
 }
 
 const AI_KEY = 'portfoy_ai';
-const AI_DEF_MODEL = 'gemini-2.5-flash';
+const AI_DEF_MODEL = 'gemini-flash-latest';
+const AI_FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
+const AI_RETIRED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro']);
 const AI_MODEL_RE = /^[a-zA-Z0-9._-]+$/;
 const AI_CACHE = {};
 
@@ -19292,7 +19345,11 @@ function aiCfg() {
     if (!raw) return null;
     const o = JSON.parse(raw);
     if (!o || typeof o.key !== 'string' || !o.key.trim()) return null;
-    const m = typeof o.model === 'string' && AI_MODEL_RE.test(o.model.trim()) ? o.model.trim() : AI_DEF_MODEL;
+    let m = typeof o.model === 'string' && AI_MODEL_RE.test(o.model.trim()) ? o.model.trim() : AI_DEF_MODEL;
+    if (AI_RETIRED_MODELS.has(m)) {
+      m = AI_DEF_MODEL;
+      try { aiSetCfg({ key: o.key.trim(), model: m }); } catch (e) {}
+    }
     return { key: o.key.trim(), model: m };
   } catch (e) {
     return null;
@@ -19627,41 +19684,55 @@ function aiFallbackHTML(opts) {
 }
 
 async function aiAskGemini(summaryObj, cfg) {
-  const url =
-    'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(cfg.model) +
-    ':generateContent';
+  const candidates = [cfg.model, ...AI_FALLBACK_MODELS.filter(m => m !== cfg.model)];
+  const payload = JSON.stringify({
+    systemInstruction: {
+      parts: [
+        {
+          text: 'Sen yardımcı bir finansal eğitim asistanısın. Yanıtlarını Türkçe, açık, maddeli ve dengeli ver. Yorumların yalnızca bilgilendirme amaçlıdır ve yatırım tavsiyesi değildir; her yanıtta bunu kısaca hatırlat. Kesin al/sat emri verme.'
+        }
+      ]
+    },
+    contents: [
+      {
+        role: 'user',
+        parts: [{ text: JSON.stringify(summaryObj) }]
+      }
+    ]
+  });
+  let res = null;
+  let usedModel = cfg.model;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30000);
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
-      signal: ctrl.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [
-            {
-              text: 'Sen yardımcı bir finansal eğitim asistanısın. Yanıtlarını Türkçe, açık, maddeli ve dengeli ver. Yorumların yalnızca bilgilendirme amaçlıdır ve yatırım tavsiyesi değildir; her yanıtta bunu kısaca hatırlat. Kesin al/sat emri verme.'
-            }
-          ]
-        },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: JSON.stringify(summaryObj) }]
-          }
-        ]
-      })
-    });
-    if (!res.ok) {
-      if (res.status === 400)
+    for (let i = 0; i < candidates.length; i++) {
+      usedModel = candidates[i];
+      const url =
+        'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(usedModel) +
+        ':generateContent';
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+        signal: ctrl.signal,
+        body: payload
+      });
+      if (res.status === 404 && i < candidates.length - 1) continue;
+      if (res.ok && usedModel !== cfg.model) {
+        try { aiSetCfg({ key: cfg.key, model: usedModel }); } catch (e) {}
+      }
+      break;
+    }
+    if (!res || !res.ok) {
+      if (res && res.status === 400)
         throw new Error('İstek geçersiz (HTTP 400). Model adını ve ayarları kontrol edin.');
-      if (res.status === 403)
+      if (res && res.status === 403)
         throw new Error(
           'API anahtarı geçersiz veya yetkisiz (HTTP 403). Ayarlar → Yapay Zekâ bölümünden kontrol edin.'
         );
-      if (res.status === 429)
+      if (res && res.status === 404)
+        throw new Error('Seçili Gemini modeli bulunamadı (HTTP 404). Ayarlar → Yapay Zekâ modelini gemini-flash-latest yapın.');
+      if (res && res.status === 429)
         throw new Error('API kullanım kotası veya hız sınırı aşıldı (HTTP 429). Daha sonra tekrar deneyin.');
       throw new Error('Gemini API hatası (HTTP ' + res.status + ').');
     }

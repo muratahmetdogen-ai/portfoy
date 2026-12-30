@@ -217,3 +217,50 @@ test('8. betaCalc() ABD ağırlıklı portföyde XU100 yerine GSPC benchmarkın�
   assert.equal(res.port.bkey, 'GSPC');
   assert.equal(res.port.bn, 'S&P 500');
 });
+
+test('9. aiCfg() emekliye ayrılmış gemini-2.5-flash modelini otomatik gemini-flash-latest yapar', () => {
+  const store = new Map([['portfoy_ai', JSON.stringify({ key: 'TEST_KEY', model: 'gemini-2.5-flash' })]]);
+  const code = `
+    const localStorage = {
+      getItem: k => __store.has(k) ? __store.get(k) : null,
+      setItem: (k, v) => __store.set(k, String(v)),
+      removeItem: k => __store.delete(k)
+    };
+    const window = {};
+    const AI_KEY = 'portfoy_ai';
+    const AI_DEF_MODEL = 'gemini-flash-latest';
+    const AI_RETIRED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro']);
+    const AI_MODEL_RE = /^[a-zA-Z0-9._-]+$/;
+    ${extractFn(mainJs, 'aiSetCfg')}
+    ${extractFn(mainJs, 'aiCfg')}
+    globalThis.__cfg = aiCfg();
+  `;
+  const ctx = vm.createContext({ __store: store, Set, JSON, RegExp });
+  vm.runInContext(code, ctx);
+  assert.equal(ctx.__cfg.model, 'gemini-flash-latest');
+  assert.equal(JSON.parse(store.get('portfoy_ai')).model, 'gemini-flash-latest');
+});
+
+test('10. fxsVal / fxsParse FXStreet actual, consensus, previous ve 0/null durumlarını doğru ayrıştırır', () => {
+  const code = `
+    ${extractFn(mainJs, 'fxsVal')}
+    ${extractFn(mainJs, 'fxsParse')}
+    globalThis.__fxs = { fxsVal, fxsParse };
+  `;
+  const ctx = vm.createContext({ Set, Array, Number, String, Date });
+  vm.runInContext(code, ctx);
+  const { fxsVal, fxsParse } = ctx.__fxs;
+  assert.equal(fxsVal(0, '%', 'ZERO'), '0%');
+  assert.equal(fxsVal(-162.7, '$', 'B'), '$-162.7B');
+  assert.equal(fxsVal(null, '%', 'ZERO'), '');
+  const rows = fxsParse([
+    { name: 'Economic Confidence Index', currencyCode: 'TRY', dateUtc: '2026-12-28T07:00:00Z', actual: 95.9, consensus: null, previous: 98.4, unit: null, potency: null, volatility: 'LOW' },
+    { name: 'CPI YoY', currencyCode: 'USD', dateUtc: '2026-12-31T13:30:00Z', actual: null, consensus: 2.7, previous: 2.6, unit: '%', potency: 'ZERO', volatility: 'HIGH' }
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].a, '95.9');
+  assert.equal(rows[0].p, '98.4');
+  assert.equal(rows[1].a, '');
+  assert.equal(rows[1].f, '2.7%');
+  assert.equal(rows[1].im, 'High');
+});
