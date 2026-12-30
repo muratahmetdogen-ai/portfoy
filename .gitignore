@@ -3,6 +3,8 @@ www/
 android/
 *.jks
 *.keystore
+*.enc
+keystore.enc
 keystore.properties
 google-services.json
 *.apk
