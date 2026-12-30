@@ -3837,12 +3837,12 @@ try {
   <div><label id="symL" for="sym">Hisse Kodu</label><input id="sym" list="heldList" placeholder="örn. THYAO" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><select id="symSel" style="display:none" aria-label="Hisse veya varlık seç"></select><datalist id="heldList"></datalist></div>
   <div><label for="cur">Para Birimi</label><select id="cur"><option value="TRY">TL (₺)</option><option value="USD">Dolar ($)</option><option value="EUR">Euro (€)</option></select></div>
   <div class="full" id="secInWrap"><label for="secIn">Sektör <span class="mut sm">(isteğe bağlı · otomatik dolar)</span></label><input id="secIn" list="secList" placeholder="örn. Teknoloji, Enerji, Bankacılık" autocomplete="off"></div>
-  <div id="rateWrap" style="display:none"><label id="rateL" for="rate">Oran (%)</label><input id="rate" type="number" inputmode="decimal" step="any" placeholder=""></div>
+  <div id="rateWrap" style="display:none"><label id="rateL" for="rate">Oran (%)</label><input id="rate" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=""></div>
   <div class="mut sm full" id="capNote" style="display:none"></div>
-  <div class="full" id="convWrap" style="display:none"><div class="g2"><div><label for="convTo">Hedef para birimi</label><select id="convTo"><option value="USD">Dolar ($)</option><option value="EUR">Euro (€)</option><option value="TRY">TL (₺)</option></select></div><div><label for="convQty">Gelen tutar</label><input id="convQty" type="number" inputmode="decimal" step="any"></div></div></div>
-  <div><label id="qtyL" for="qty">Adet</label><input id="qty" type="number" inputmode="decimal" step="any"><div class="mut sm" id="qtyMax" style="margin-top:3px"></div></div>
-  <div><label id="prcL" for="prc">Fiyat</label><input id="prc" type="number" inputmode="decimal" step="any"></div>
-  <div><label for="comm">Komisyon</label><input id="comm" type="number" inputmode="decimal" step="any" placeholder="0"></div>
+  <div class="full" id="convWrap" style="display:none"><div class="g2"><div><label for="convTo">Hedef para birimi</label><select id="convTo"><option value="USD">Dolar ($)</option><option value="EUR">Euro (€)</option><option value="TRY">TL (₺)</option></select></div><div><label for="convQty">Gelen tutar</label><input id="convQty" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div>
+  <div><label id="qtyL" for="qty">Adet</label><input id="qty" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="mut sm" id="qtyMax" style="margin-top:3px"></div></div>
+  <div><label id="prcL" for="prc">Fiyat</label><input id="prc" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div><label for="comm">Komisyon</label><input id="comm" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0"></div>
   <div><label for="brk">Aracı Kurum</label><input id="brk" placeholder="Midas"></div>
   <div class="full"><label for="note">Not</label><input id="note" placeholder="İsteğe bağlı"></div>
   <div class="full" id="cashRow" style="display:none"><label for="useCashChk" class="cash-chk-lbl"><input type="checkbox" id="useCashChk"><span id="cashFlagL">Nakitten düş</span></label><div class="mut sm" id="cashNote" style="margin-top:4px"></div></div>
@@ -3954,7 +3954,26 @@ const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const fmt = n => nf.format(n),
-  qf = n => Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 4 });
+  qf = n => Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 8 });
+
+function parseDec(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+  let s = String(v ?? '').trim().replace(/\s+/g, '');
+  if (!s) return NaN;
+  const hasComma = s.includes(','), hasDot = s.includes('.');
+  if (hasComma && hasDot) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (hasComma) {
+    if ((s.match(/,/g) || []).length > 1) return NaN;
+    s = s.replace(',', '.');
+  } else if (hasDot) {
+    if ((s.match(/\./g) || []).length > 1) return NaN;
+  }
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
 
 const pct = n => (n >= 0 ? '+' : '') + fmt(n) + '%',
   sg = n => (n >= 0 ? '+' : '') + fmt(n);
@@ -4956,7 +4975,7 @@ function capCalc(fill) {
   if (sd !== 'bonus' && sd !== 'rights') return;
   const sym = $('sym').value.trim().toLocaleUpperCase('en').replace(/\s/g, ''),
     dt = $('dt').value,
-    r = parseFloat($('rate').value),
+    r = parseDec($('rate').value),
     n = $('capNote');
   if (!sym) {
     n.textContent = 'Önce listeden hisse seç; oranı girince yeni adet hesaplanır.';
@@ -7838,9 +7857,9 @@ function notesUI() {
     const a = calc(trades.filter(t => t.id !== editing && (!dt || t.date <= dt)))[cashSymOf(c)];
     return a ? a.qty : 0;
   };
-  const q = parseFloat($('qty').value) || 0,
-    p = parseFloat($('prc').value) || 0,
-    cm = parseFloat($('comm').value) || 0,
+  const q = parseDec($('qty').value) || 0,
+    p = parseDec($('prc').value) || 0,
+    cm = parseDec($('comm').value) || 0,
     chkEl = $('useCashChk'),
     curBal = bal(cur),
     defChk = cashMode === 'strict' || curBal > 0.005,
@@ -7941,8 +7960,8 @@ function notesUI() {
 
 function upTot() {
   const sd = $('side').value,
-    q = parseFloat($('qty').value) || 0,
-    p = parseFloat($('prc').value) || 0,
+    q = parseDec($('qty').value) || 0,
+    p = parseDec($('prc').value) || 0,
     cashOp = sd === 'cdep' || sd === 'cwd' || sd === 'cconv';
   const v = cashOp ? q : sd === 'div' ? p : sd === 'bonus' ? 0 : q * p;
   $('tot').textContent = fmt(v) + ' ' + cs($('cur').value);
@@ -7974,7 +7993,6 @@ async function saveTrade(stay) {
     isBo = sdv === 'bonus',
     isRi = sdv === 'rights';
   const cur = $('cur').value;
-  const parseDec = v => parseFloat(String(v ?? '').trim().replace(',', '.'));
   let sym = normSym($('sym').value),
     qty = isDiv ? 1 : parseDec($('qty').value),
     price = parseDec($('prc').value),

@@ -492,9 +492,64 @@ test('17. Avrupa kataloğu, uzantıdan pazar algılama (.DE/.PA/.AS/.L/.SW) ve b
   assert.equal(cat.stalenessBadge, undefined);
 });
 
-test('18. saveTrade() QA doğrulaması: virgüllü ondalık (12,5), sıfır fiyat reddi ve gelecek tarih engeli', () => {
-  assert.match(mainJs, /const parseDec = v => parseFloat\(String\(v \?\? ''\)\.trim\(\)\.replace\(',', '\.'\)\);/);
+test('18. saveTrade() QA doğrulaması: global parseDec, sıfır fiyat reddi ve gelecek tarih engeli', () => {
+  assert.match(mainJs, /function parseDec\(v\)/);
   assert.match(mainJs, /if \(date > today\(\)\) return msg\('İşlem tarihi bugünden ileri olamaz', 1\);/);
   assert.match(mainJs, /if \(\(!isBo && !cashOp && !\(price > 0\)\) \|\| !\(price >= 0\) \|\| price > 1e12\)/);
   assert.doesNotMatch(mainJs, /renderQualityPanel/);
+  // Android WebView virgül girişi için #qty ve #prc type="text" inputmode="decimal" olmalı
+  assert.match(html, /<input id="qty" type="text" inputmode="decimal"/);
+  assert.match(html, /<input id="prc" type="text" inputmode="decimal"/);
+  assert.match(mainJs, /maximumFractionDigits:\s*8/);
 });
+
+test('19. Ondalık lot/fiyat: parseDec (virgül/nokta, 6-8 hane) ve kesirli AAPL/THYAO alım doğrulaması', () => {
+  const { calc } = loadMathHelpers();
+  const fnMatch = mainJs.match(/function parseDec\(v\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(fnMatch, 'parseDec fonksiyonu bulunmalı');
+  const parseDec = new Function(`${fnMatch[0]}; return parseDec;`)();
+
+  // Temel virgül ve nokta ondalık ayrıştırma (6-8 basamak hassasiyet)
+  assert.equal(parseDec('0,484838'), 0.484838);
+  assert.equal(parseDec('0.484838'), 0.484838);
+  assert.equal(parseDec('0,12345678'), 0.12345678);
+  assert.equal(parseDec('12,5'), 12.5);
+  assert.equal(parseDec('1.250,75'), 1250.75);
+  assert.equal(parseDec('1,250.75'), 1250.75);
+  assert.ok(Number.isNaN(parseDec('')));
+  assert.ok(Number.isNaN(parseDec('12abc')));
+  assert.ok(Number.isNaN(parseDec('1,2,3')));
+
+  // saveTrade miktar/fiyat doğrulama kuralı simülasyonu
+  const validateLot = (qtyStr, prcStr) => {
+    const qty = parseDec(qtyStr);
+    const price = parseDec(prcStr);
+    if (!(qty > 0) || qty > 1e12) return { ok: false, err: 'qty' };
+    if (!(price > 0) || price > 1e12) return { ok: false, err: 'price' };
+    return { ok: true, qty, price };
+  };
+
+  // ABD AAPL 0,484838 lot alımı + FIFO calc() hassasiyeti
+  const aapl = validateLot('0,484838', '225,50');
+  assert.equal(aapl.ok, true);
+  assert.equal(aapl.qty, 0.484838);
+  assert.equal(aapl.price, 225.5);
+  const aaplPos = calc([{ id: '1', sym: 'AAPL', cur: 'USD', side: 'buy', qty: aapl.qty, price: aapl.price, comm: 0, date: '2026-12-30' }]).AAPL;
+  assert.equal(aaplPos.qty, 0.484838);
+
+  // TR BIST THYAO 10,5 lot alımı
+  const thyao = validateLot('10,5', '310,25');
+  assert.equal(thyao.ok, true);
+  assert.equal(thyao.qty, 10.5);
+  assert.equal(thyao.price, 310.25);
+  const thyaoPos = calc([{ id: '2', sym: 'THYAO', cur: 'TRY', side: 'buy', qty: thyao.qty, price: thyao.price, comm: 0, date: '2026-12-30' }]).THYAO;
+  assert.equal(thyaoPos.qty, 10.5);
+
+  // 0, negatif ve aşırı değerler reddedilir
+  assert.equal(validateLot('0', '100').ok, false);
+  assert.equal(validateLot('0,0', '100').ok, false);
+  assert.equal(validateLot('-0,5', '100').ok, false);
+  assert.equal(validateLot('1000000000001', '100').ok, false);
+  assert.equal(validateLot('1', '0').ok, false);
+});
+
