@@ -3872,23 +3872,26 @@ try {
   <div class="sl"><label for="lockAfter" style="margin:0;color:var(--tx);font-size:15px;font-weight:600">Ekran Kilitlenme Süresi</label><select id="lockAfter" style="width:auto"><option value="0">Hemen</option><option value="60">1 dk sonra</option><option value="300">5 dk sonra</option><option value="-1">Kapalı</option></select></div>
   <div class="sl"><label for="bioSw" style="margin:0;color:var(--tx);font-size:15px;font-weight:600">Biyometrik Giriş</label><select id="bioSel" style="width:auto" aria-label="Biyometrik Giriş"><option value="0">Kapalı</option><option value="1">Açık</option></select><label class="sw" for="bioSw"><input type="checkbox" id="bioSw"><i></i></label></div>
  <div class="mut sm" id="bioNot">DİKKAT! Parmak izi ya da yüz kilidi, telefondaki güvenlik çipinde doğrulanır; uygulama yalnızca evet/hayır yanıtı alır, biyometrik veriler hiçbir şekilde alınmamaktadır ve kaydedilmemektedir. PIN yedek doğrulamadır. 3 biyometrik denemeden sonra 3 PIN hakkı mevcuttur.</div>
- <div class="mut sm">PIN ve kurtarma şifresi telefondaki verileri şifreler (portföy kayıtları, GitHub anahtarı, geçmiş). PIN’in unutulması halinde kurtarma şifresiyle giriniz. Kurtarma şifresinin unutulması durumunda telefondaki veri okunamaz; GitHub yedeğinden geri yükleyiniz. 4 haneli PIN tek başına zayıf bir şifredir; mümkünse 6-8 hane kullanınız.</div>
+ <div class="mut sm">PIN ve kurtarma şifresi telefondaki verileri şifreler (portföy kayıtları, AI anahtarı, geçmiş). PIN’in unutulması halinde kurtarma şifresiyle giriniz. Kurtarma şifresinin unutulması durumunda telefondaki veri okunamaz; yerel JSON yedeğinizden geri yükleyiniz. 4 haneli PIN tek başına zayıf bir şifredir; mümkünse 6-8 hane kullanınız.</div>
  <div><button class="s" id="secClose">🔒 Ayarları Kapat</button></div>
   </div>
  </div>
- <h3>İsteğe Bağlı Toplu İçe Aktar (Google Tablo)</h3>
+ <h3>Yerel Yedekleme</h3>
  <div class="card">
-  <ol class="sm mut" style="padding-left:18px;margin:0 0 10px">
-   <li>Şablonu kopyala butonuna bas.</li>
-   <li>Google tablonda A1 hücresine yapıştır.</li>
-   <li>A: Kod, B: Güncel Fiyat, C: Dünkü Kapanış. C sütunu günlük K/Z içindir.</li>
-   <li>Tabloyu “Bağlantıya sahip herkes görüntüleyebilir” yap, bağlantı linkini aşağı yapıştır.</li></ol>
-  <button class="s" id="tplBtn">Şablonu Kopyala</button>
-  <textarea id="tpl" rows="5" readonly aria-label="Google tablo şablonu" style="display:none;margin-top:8px"></textarea>
-  <label for="sheet" style="margin-top:10px">Google Tablo Bağlantısı</label>
-  <input id="sheet" placeholder="https://docs.google.com/spreadsheets/d/…" style="margin-top:2px">
-  <button class="s" id="sheetBtn" style="margin-top:8px">Bağlantıyı Kaydet</button>
-  <div class="mut sm" style="margin-top:12px"><b>Elle Kur Giriş Alanı</b>:</div><div id="fxBox" class="g2" style="margin-top:6px"></div><button type="button" class="s" id="fxSaveBtn" style="margin-top:8px">Kaydet</button>
+  <div class="mut sm" style="margin-bottom:8px">Tüm veriler yalnızca bu cihazda saklanır. Yedeğini dosya olarak dışa aktarabilir veya Share Sheet ile paylaşabilirsin.</div>
+  <label for="bakEncChk" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:500;cursor:pointer"><input id="bakEncChk" type="checkbox" style="width:auto;margin:0"><span>Şifreli yedek (.json · PIN kasası açıksa AES-GCM-256)</span></label>
+  <div class="btns"><button id="exJ">Yedeği Dışa Aktar / Paylaş (.json)</button><button class="s" id="exC">Excel İçin İndir (.csv)</button></div>
+  <textarea id="out" rows="4" aria-label="Dışa aktarılan yedek" style="display:none;margin-top:10px" readonly></textarea>
+ </div>
+ <h3>Yedekten Geri Yükle</h3>
+ <div class="card"><div class="mut sm">Şifresiz veya şifreli .json yedeği ya da .csv dosyası seç.</div>
+  <div class="btns"><label for="file" style="margin-bottom:0">Yedek Dosyası</label><input type="file" id="file" accept=".json,.csv,.txt,application/json,text/csv">
+  <label for="paste" style="margin-bottom:0">veya Yedek Metni</label><textarea id="paste" rows="4" placeholder="Dosya seçemezsen yedek metnini buraya yapıştır"></textarea>
+  <button id="imp">Yükle</button></div></div>
+ <h3>Elle Kur Girişi</h3>
+ <div class="card">
+  <div class="mut sm">Fiyat ve kurlar otomatik çekilir; istersen aşağıdan elle kur girebilirsin:</div>
+  <div id="fxBox" class="g2" style="margin-top:6px"></div><button type="button" class="s" id="fxSaveBtn" style="margin-top:8px">Kaydet</button>
  </div>
  <h3>Teknik analiz &amp; sinyaller</h3>
  <div class="card">
@@ -3903,11 +3906,7 @@ try {
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)"><div class="mut sm" style="font-weight:700;margin-bottom:6px">Risksiz Faiz Oranları (Yıllık % — Sharpe / Sortino)</div>
    <div class="an-rf-grid" style="margin-top:0"><div><label for="hsRfTry">TRY (%)</label><input id="hsRfTry" type="number" inputmode="decimal" step="0.5" min="0" max="200"></div><div><label for="hsRfUsd">USD (%)</label><input id="hsRfUsd" type="number" inputmode="decimal" step="0.1" min="0" max="200"></div><div><label for="hsRfEur">EUR (%)</label><input id="hsRfEur" type="number" inputmode="decimal" step="0.1" min="0" max="200"></div></div></div>
   <div class="btns"><button class="s" id="hsSave">Kaydet</button></div></div>
- <h3>KAP haberleri kaynağı</h3>
- <div class="card">
-  <ol class="sm mut" style="padding-left:18px;margin:0 0 8px"><li>“KAP Şablonunu Kopyala”ya bas.</li><li>Google tablonda <b>E1</b> hücresine yapıştır.</li><li>Yeni hisse alırsan şablonu tekrar kopyalayıp E1’e yapıştır.</li></ol>
-  <button class="s" id="kapTplBtn">KAP Şablonunu Kopyala</button>
-  <textarea id="kapTpl" rows="4" readonly aria-label="KAP şablonu" style="display:none;margin-top:8px"></textarea></div>
+ <h3>KAP Takip Listesi</h3>
  <div class="card"><label for="kapAl">Takip Edilecek KAP Hisseleri</label><textarea id="kapAl" rows="4" placeholder="" style="margin-top:4px" autocapitalize="off" spellcheck="false"></textarea><div class="btns"><button class="s" id="kapAlSave">Hisseleri Kaydet</button></div></div>
  <h3>Yapay Zekâ</h3>
  <div class="card" id="aiSetCard">
@@ -3919,23 +3918,6 @@ try {
   <div class="mut sm" style="margin-top:8px">Gizlilik: Yalnızca portföy özeti (ağırlık, K/Z, risk metrikleri, son sinyaller ve hedefler) gönderilir; işlem geçmişi veya token gönderilmez.</div>
   <div class="mut sm" style="margin-top:4px">Anahtar yalnızca bu cihazda saklanır; kasa şifrelemesi açıksa şifreli saklanır.</div>
  </div>
- <h3>GitHub ile otomatik yedek</h3>
- <div class="card"><div class="sl"><span>Veriler özel (private) bir GitHub deposuna otomatik kaydedilir.</span><span id="ghPrivBadge" class="ai-badge off" style="display:none"></span></div>
- <div style="margin-top:10px"><label for="ghRepo">Depo (Kullanıcı Adı/Depo Adı)</label><input id="ghRepo" placeholder="kullaniciadi/portfoy-veri" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
- <div style="margin-top:8px"><label for="ghTok">Erişim Anahtarı (Token)</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off"></div>
- <label for="ghEnc" style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:500;cursor:pointer"><input id="ghEnc" type="checkbox" checked style="width:auto;margin:0"><span>Kasa açıksa GitHub verisini şifrele</span></label>
- <div id="ghEncNote" class="mut sm" style="margin-top:4px"></div>
- <div class="btns"><button id="ghSave">Bağlan ve Eşitle</button><button class="s" id="ghNow">Eşitle</button><button class="s" id="ghOff">Bağlantıyı Kaldır</button></div>
- <div id="ghSt" class="mut sm" style="margin-top:8px">Bağlı Değil</div></div>
- <h3>Yedekle</h3>
- <div class="card">
- <div class="btns"><button id="exJ">Yedeği İndir (.json)</button><button class="s" id="exC">Excel İçin İndir (.csv)</button></div>
- <textarea id="out" rows="4" aria-label="Dışa aktarılan yedek" style="display:none;margin-top:10px" readonly></textarea></div>
- <h3>Yedekten yükle</h3>
- <div class="card"><div class="mut sm">.json yedeği ya da .csv dosyası seç.</div>
- <div class="btns"><label for="file" style="margin-bottom:0">Yedek Dosyası</label><input type="file" id="file" accept=".json,.csv,.txt,application/json,text/csv">
- <label for="paste" style="margin-bottom:0">veya Yedek Metni</label><textarea id="paste" rows="4" placeholder="Dosya seçemezsen yedek metnini buraya yapıştır"></textarea>
- <button id="imp">Yükle</button></div></div>
 </section>
 
 <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="wt"><div class="wh"><button class="t" id="wback" aria-label="Geri"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><b id="wt"></b></div><div id="wb"></div></div>
@@ -5579,166 +5561,7 @@ async function _stockPrice(tick, cur) {
   return null;
 }
 
-function sheetCandidates(u) {
-  const m = u.match(/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-  if (!m || /\/d\/e\//.test(u)) return [u];
-  const id = m[1],
-    g = (u.match(/[#&?]gid=(\d+)/) || [])[1] || '0';
-  return [
-    `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&gid=${g}`,
-    `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${g}`
-  ];
-}
-
-function gvizJSONP(id, gid) {
-  return new Promise((res, rej) => {
-    const cb = '__gv' + Date.now(),
-      sc = document.createElement('script');
-    const done = () => {
-        clearTimeout(t);
-        try {
-          delete window[cb];
-        } catch (e) {
-          window[cb] = undefined;
-        }
-        sc.remove();
-      },
-      t = setTimeout(() => {
-        done();
-        rej(new Error('zaman aşımı: tablo herkese açık olmayabilir'));
-      }, 8000);
-    window[cb] = d => {
-      done();
-      d && d.status === 'ok'
-        ? res(d.table)
-        : rej(
-            new Error((d && d.errors && d.errors[0] && d.errors[0].message) || 'Google hata verdi')
-          );
-    };
-    sc.onerror = () => {
-      done();
-      rej(new Error('script yüklenemedi'));
-    };
-    sc.src = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=responseHandler:${cb}&headers=0&gid=${gid}`;
-    document.head.appendChild(sc);
-  });
-}
-
-function cellVal(c) {
-  if (c == null) return '';
-  let v = c.v != null ? c.v : c.f != null ? c.f : '';
-  if (typeof v === 'string') {
-    const m = v.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)/);
-    if (m)
-      return new Date(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).toISOString();
-  }
-  return v;
-}
-
-async function getSheetTable(u) {
-  let last;
-  const m = u.match(/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-  if (m && !/\/d\/e\//.test(u)) {
-    try {
-      const g = (u.match(/[#&?]gid=(\d+)/) || [])[1] || '0',
-        tb = await gvizJSONP(m[1], g);
-      return tb.rows.map(r => (r.c || []).map(cellVal));
-    } catch (e) {
-      dbg.push('docs.google.com (JSONP) → ' + e.message);
-    }
-  }
-  for (const c of sheetCandidates(u)) {
-    try {
-      const t = await getText(c);
-      if (/^\s*<(!doctype|html)/i.test(t)) {
-        dbg.push(
-          'Google Sheet → CSV yerine web sayfası geldi (tablo “bağlantıya sahip herkes” olarak paylaşılmamış olabilir)'
-        );
-        continue;
-      }
-      return csvRows(t);
-    } catch (e) {
-      last = e;
-    }
-  }
-  throw last || new Error('Google Sheet okunamadı');
-}
-
-const SK = 'portfoy_sheet';
-
-const sheetUrl = () => {
-  try {
-    return localStorage.getItem(SK) || '';
-  } catch (e) {
-    return '';
-  }
-};
-
 const MKK = ['BIST100', 'GRAM', 'ONS', 'BTC', 'SP500'];
-
-function template() {
-  const { open } = needList(),
-    G = (t, a) => `=GOOGLEFINANCE("${t}";"${a}")`;
-  const rows = open
-    .filter(s => mk(s) !== 'Fon')
-    .map(s => {
-      const t = (s.cur === 'TRY' && !/[.:]/.test(s.sym) ? 'IST:' : '') + s.sym;
-      return [s.sym, G(t, 'price'), G(t, 'closeyest')];
-    });
-  rows.push(
-    ['USD', '=GOOGLEFINANCE("CURRENCY:USDTRY")', ''],
-    ['EUR', '=GOOGLEFINANCE("CURRENCY:EURTRY")', ''],
-    ['BIST100', G('INDEXIST:XU100', 'price'), G('INDEXIST:XU100', 'closeyest')],
-    ['ONS', '=GOOGLEFINANCE("CURRENCY:XAUUSD")', '=GOOGLEFINANCE("CURRENCY:XAUUSD","closeyest")'],
-    [
-      'GRAM',
-      '=GOOGLEFINANCE("CURRENCY:XAUUSD")/31,1035*GOOGLEFINANCE("CURRENCY:USDTRY")',
-      '=GOOGLEFINANCE("CURRENCY:XAUUSD","closeyest")/31,1035*GOOGLEFINANCE("CURRENCY:USDTRY")'
-    ],
-    ['BTC', '=GOOGLEFINANCE("CURRENCY:BTCUSD")', '=GOOGLEFINANCE("CURRENCY:BTCUSD","closeyest")'],
-    [
-      'SP500',
-      '=GOOGLEFINANCE("INDEXSP:.INX","price")',
-      '=GOOGLEFINANCE("INDEXSP:.INX","closeyest")'
-    ]
-  );
-  return rows.map(r => r.join('\t')).join('\n');
-}
-
-async function copyTpl() {
-  const t = template();
-  $('tpl').style.display = 'block';
-  $('tpl').value = t;
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(t);
-    ok = true;
-  } catch (e) {
-    try {
-      $('tpl').select();
-      ok = document.execCommand('copy');
-    } catch (x) {}
-  }
-  msg(
-    ok
-      ? 'Kopyalandı ✓ Google tablonda A1 hücresine yapıştır.'
-      : 'Aşağıdaki metni kopyalayıp Google tablonda A1 hücresine yapıştır.',
-    !ok
-  );
-}
-
-function saveSheet() {
-  const u = $('sheet').value.trim();
-  if (u && !/^https:\/\/docs\.google\.com\//.test(u))
-    return msg(
-      'Bu bir Google Sheets yayın bağlantısına benzemiyor (docs.google.com ile başlamalı).',
-      1
-    );
-  try {
-    localStorage.setItem(SK, u);
-  } catch (e) {}
-  msg(u ? 'Bağlantı kaydedildi ✓ Şimdi “Güncel fiyatları çek”e bas.' : 'Bağlantı silindi.');
-}
 
 let RH = 0,
   RP = false,
@@ -5774,46 +5597,6 @@ async function _refresh() {
     got = new Set();
   dbg = [];
   try {
-    const url = sheetUrl();
-    if (url) {
-      try {
-        const table = await getSheetTable(url),
-          rows = table.map(r => ({ k: r[0], v: r[1], p: r[2] })),
-          need = new Set([...open.map(s => s.sym), 'FX_USD', 'FX_EUR', ...MKK.map(k => 'MK_' + k)]);
-        for (const r of rows) {
-          let k = String(r.k || '')
-            .trim()
-            .toLocaleUpperCase('en');
-          if (k === 'USD' || k === 'EUR') k = 'FX_' + k;
-          else if (MKK.includes(k)) k = 'MK_' + k;
-          const v = pnum(r.v),
-            pv = pnum(r.p);
-          if (need.has(k) && v > 0 && !got.has(k)) {
-            const _at = Date.now();
-            await S.set('p_' + k, {
-              kind: 'price',
-              sym: k,
-              price: v,
-              prev: pv > 0 ? pv : null,
-              at: _at,
-              src: 'Tablo'
-            });
-            if (window.PortfoyCatalog) window.PortfoyCatalog.recordPriceMeta(k, 'Tablo', _at);
-            got.add(k);
-            ok.push(k);
-          }
-        }
-        if (!got.size)
-          dbg.push(
-            'Google Sheet → tablo okundu ama eşleşen fiyat yok (A sütunu kodlar, B sütunu fiyat olmalı)'
-          );
-        try {
-          if (kapSrc().tablo) ingestKap(table);
-        } catch (e) {
-          dbg.push('KAP → ' + e.message);
-        }
-      } catch (e) {}
-    }
     for (const c of ['USD', 'EUR'])
       if (!got.has('FX_' + c)) {
         const v = await fxRate(c);
@@ -6397,10 +6180,6 @@ async function ySeries(tick, rng) {
   }
   return pts.length > 1 ? pts : null;
 }
-
-$('tplBtn').addEventListener('click', copyTpl);
-
-$('sheetBtn').addEventListener('click', saveSheet);
 
 function render() {
   const by = calc(trades),
@@ -8890,9 +8669,21 @@ $('alModal').addEventListener('click', async e => {
 
 async function exportFile(name, data) {
   if (/\.json$/.test(name)) bakMark();
+  let shared = null;
+  try {
+    if (window.PortfoyGuard && window.PortfoyGuard.backup && typeof window.PortfoyGuard.backup.shareFile === 'function') {
+      shared = await window.PortfoyGuard.backup.shareFile(name, data);
+    }
+  } catch (e) {}
+  if (shared) {
+    $('out').style.display = 'block';
+    $('out').value = data;
+    msg('Yedek paylaşım ekranı açıldı ✓');
+    return;
+  }
   try {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json;charset=utf-8' }));
     a.download = name;
     document.body.appendChild(a);
     a.click();
@@ -8972,6 +8763,14 @@ const key = t => [t.date, t.side, t.sym, t.cur || 'TRY', t.qty, t.price, t.comm 
 async function importText(txt) {
   txt = String(txt || '').trim();
   if (!txt) return msg('Önce dosyayı seç ya da metin yapıştır.', 1);
+  try {
+    if (window.PortfoyGuard && window.PortfoyGuard.backup && typeof window.PortfoyGuard.backup.decode === 'function') {
+      const decFn = window.__V && V.on() ? (iv, ct) => V.decryptText(iv, ct) : null;
+      txt = await window.PortfoyGuard.backup.decode(txt, { decryptText: decFn });
+    }
+  } catch (e) {
+    return msg((e && e.message) || 'Şifreli yedek çözülemedi (önce PIN kasasını açınız).', 1);
+  }
   let rows = [],
     pr = [],
     ex = {};
@@ -9365,7 +9164,20 @@ const prnPrep = () => {
     });
 };
 
-$('exJ').addEventListener('click', () => exportFile('portfoy-yedek.json', toJSON()));
+$('exJ').addEventListener('click', async () => {
+  const wantEnc = !!($('bakEncChk') && $('bakEncChk').checked);
+  try {
+    let payload = toJSON();
+    if (wantEnc && window.PortfoyGuard && window.PortfoyGuard.backup) {
+      const encFn = window.__V && V.on() ? s => V.encryptText(s) : null;
+      payload = await window.PortfoyGuard.backup.encode(payload, { encrypt: true, encryptText: encFn });
+    }
+    const fname = wantEnc ? 'portfoy-yedek-sifreli.json' : 'portfoy-yedek.json';
+    await exportFile(fname, payload);
+  } catch (e) {
+    msg((e && e.message) || 'Yedek dışa aktarılamadı.', 1);
+  }
+});
 
 $('exC').addEventListener('click', () => exportFile('portfoy-islemler.csv', toCSV()));
 
@@ -16008,29 +15820,6 @@ function kapTemplate() {
   return rows.map(r => r.join('\t')).join('\n');
 }
 
-async function copyKapTpl() {
-  const t = kapTemplate();
-  if (!t) return msg('En az bir hisse ekleyiniz.', 1);
-  $('kapTpl').style.display = 'block';
-  $('kapTpl').value = t;
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(t);
-    ok = true;
-  } catch (e) {
-    try {
-      $('kapTpl').select();
-      ok = document.execCommand('copy');
-    } catch (x) {}
-  }
-  msg(
-    ok
-      ? 'Kopyalandı ✓ Google tablonda E1 hücresine yapıştır.'
-      : 'Aşağıdaki metni kopyalayıp Google tablonda E1 hücresine yapıştır.',
-    !ok
-  );
-}
-
 let kapBusy = false;
 
 const SYMAP = {
@@ -16555,7 +16344,7 @@ $('kapDel').addEventListener('click', kapDelAll);
 
 $('kapRefBtn')?.addEventListener('click', () => kapDirect());
 
-$('kapTplBtn').addEventListener('click', copyKapTpl);
+
 
 $('kapStats').addEventListener('click', e => {
   const v = e.target.dataset && e.target.dataset.sts;
@@ -18622,7 +18411,6 @@ function afterUnlock() {
     if (st && $('t-' + st)) go(st);
   } catch (e) {}
   autoRefresh();
-  syncNow();
 }
 
 async function tryUnlock() {
@@ -19262,7 +19050,7 @@ $('secPin').addEventListener('keydown', e => {
 
 $('lwipe').addEventListener('click', async () => {
   const ans = window.PortfoyGuard
-    ? await window.PortfoyGuard.dialog.prompt('Telefondaki TÜM veri silinecek (GitHub yedeği silinmez). Onaylamak için SIL yaz:', 'Veri Sıfırlama Onayı', { placeholder: 'SIL' })
+    ? await window.PortfoyGuard.dialog.prompt('Telefondaki TÜM yerel veri silinecek (dışa aktardığın yedek dosyaları silinmez). Onaylamak için SIL yaz:', 'Veri Sıfırlama Onayı', { placeholder: 'SIL' })
     : null;
   if (ans === 'SIL') {
     try {
@@ -19290,277 +19078,7 @@ $('lforgot').addEventListener('click', async () => {
   if (wipeBtn) wipeBtn.style.display = '';
 });
 
-const ghCfg = () => {
-  try {
-    return JSON.parse(localStorage.getItem('portfoy_gh') || 'null');
-  } catch (e) {
-    return null;
-  }
-};
-
-const ghSetCfg = v => {
-  try {
-    v
-      ? (localStorage.setItem('portfoy_gh', JSON.stringify(v)), window.PortfoyGuard && window.PortfoyGuard.secrets.encryptObj(v).then(enc => enc && localStorage.setItem('portfoy_gh_enc', enc)))
-      : localStorage.removeItem('portfoy_gh');
-  } catch (e) {}
-};
-
-const ghUrl = c => `https://api.github.com/repos/${c.repo}/contents/veri.json`;
-
-const ghHdr = c => ({ Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' });
-
-const ghErr = s =>
-  s === 401 || s === 403
-    ? 'Erişim anahtarı geçersiz ya da bu depoya yetkisi yok (' + s + ')'
-    : s === 404
-      ? 'Depo bulunamadı ya da anahtarın bu depoya erişimi yok (404)'
-      : 'GitHub hatası (' + s + ')';
-
-const ghB64Enc = s => {
-  const u = new TextEncoder().encode(s);
-  let o = '';
-  for (let i = 0; i < u.length; i += 8192) o += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
-  return btoa(o);
-};
-
-const ghB64Dec = b => {
-  const s = atob(String(b || '').replace(/\s/g, ''));
-  const u = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  return new TextDecoder().decode(u);
-};
-
-function ghUpdateUI() {
-  const c = ghCfg();
-  const pb = $('ghPrivBadge');
-  if (pb) {
-    if (c && c.priv === true) {
-      pb.style.display = 'inline-flex';
-      pb.className = 'ai-badge on';
-      pb.style.cssText = '';
-      pb.textContent = 'Özel depo ✓';
-    } else if (c && c.priv === false) {
-      pb.style.display = 'inline-flex';
-      pb.className = 'ai-badge';
-      pb.style.cssText =
-        'background:var(--tint-dn);border-color:var(--bdn);color:var(--dn)';
-      pb.textContent = '⚠ AÇIK DEPO';
-    } else {
-      pb.style.display = 'none';
-    }
-  }
-  const chk = $('ghEnc');
-  if (chk && c) chk.checked = c.enc !== false;
-  const note = $('ghEncNote');
-  if (note) {
-    const vOn = !!(window.__V && V.on());
-    if (!vOn) {
-      note.textContent =
-        'Not: Kasa (PIN şifrelemesi) şu an açık değil; veriler GitHub’a şifresiz JSON olarak gönderilir.';
-    } else if (!chk || chk.checked) {
-      note.textContent = 'Kasa açık: GitHub verisi AES-GCM-256 ile uçtan uca şifrelenir.';
-    } else {
-      note.textContent = 'Şifreleme kapalı: veriler GitHub’a düz JSON olarak gönderilir.';
-    }
-  }
-}
-
-async function ghGet(c) {
-  const r = await fetch(ghUrl(c), { headers: ghHdr(c), cache: 'no-store' });
-  if (r.status === 404) return { m: null, sha: null, enc: false };
-  if (!r.ok) throw new Error(ghErr(r.status));
-  const j = await r.json(),
-    d = JSON.parse(ghB64Dec(j.content));
-  if (d && d.enc === 1 && d.iv && d.ct) {
-    if (!(window.__V && V.on()))
-      throw new Error('GitHub verisi şifreli — önce PIN kasasını açın.');
-    let pt;
-    try {
-      pt = await V.decryptText(d.iv, d.ct);
-    } catch (e) {
-      const m = e && e.message ? e.message : '';
-      throw new Error(
-        /Kasa kilitli/i.test(m)
-          ? m
-          : 'Şifreli GitHub verisi çözülemedi (kasa kilitli veya farklı anahtar).'
-      );
-    }
-    const inner = JSON.parse(pt);
-    return { m: (inner && inner.data) || inner || {}, sha: j.sha, enc: true };
-  }
-  return { m: (d && d.data) || {}, sha: j.sha, enc: false };
-}
-
-async function ghPut(c, m, sha) {
-  const saved = new Date().toISOString();
-  const payload = { app: 'portfoy', saved, data: m };
-  const jsonStr = JSON.stringify(payload);
-  let outObj = payload;
-  if (c.enc !== false && window.__V && V.on()) {
-    const { iv, ct } = await V.encryptText(jsonStr);
-    outObj = {
-      app: 'portfoy',
-      enc: 1,
-      v: 1,
-      vault: V.exportVaultMeta(),
-      iv,
-      ct,
-      saved
-    };
-  }
-  const body = {
-    message: 'Portföy verisi ' + saved,
-    content: ghB64Enc(JSON.stringify(outObj))
-  };
-  if (sha) body.sha = sha;
-  const r = await fetch(ghUrl(c), {
-    method: 'PUT',
-    headers: { ...ghHdr(c), 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  if (r.status === 409 || r.status === 422) return { conflict: true };
-  if (!r.ok) throw new Error(ghErr(r.status));
-  return { ok: true };
-}
-
-function setSt(t, bad) {
-  $('ghSt').textContent = t;
-  $('ghSt').style.color = bad ? 'var(--dn)' : '';
-  $('mode').className = 'badge ' + (!ghCfg() ? '' : bad ? 'bad' : String(t).startsWith('☁') ? 'ok' : '');
-  $('mode').textContent = !ghCfg()
-    ? '💾 Bu tarayıcıda'
-    : bad
-      ? '⚠ Eşitlenemedi'
-      : t.startsWith('☁')
-        ? '☁️ GitHub ile eşit'
-        : '⏳ Eşitleniyor';
-}
-
-let syncing = false,
-  again = false,
-  gtimer = null;
-
-function dirty() {
-  if (!ghCfg()) return;
-  clearTimeout(gtimer);
-  setSt('⏳ Kaydedilecek…');
-  gtimer = setTimeout(syncNow, 2500);
-}
-
-async function syncNow() {
-  const c = ghCfg();
-  if (!c) return;
-  if (syncing) {
-    again = true;
-    return;
-  }
-  syncing = true;
-  setSt('⏳ Eşitleniyor…');
-  try {
-    let done = false;
-    const wantEnc = !!(c.enc !== false && window.__V && V.on());
-    for (let i = 0; i < 3 && !done; i++) {
-      const g = await ghGet(c),
-        loc = S.all(),
-        mg = mergeMaps(loc, g.m);
-      if (!sameMaps(mg, loc)) S.replace(mg);
-      if (g.m && sameMaps(mg, g.m) && (!wantEnc || g.enc)) {
-        done = true;
-        break;
-      }
-      const p = await ghPut(c, mg, g.sha);
-      if (!p.conflict) done = true;
-    }
-    if (!done) throw new Error('Çakışma çözülemedi, tekrar dene');
-    bakMark();
-    setSt(
-      '☁️ GitHub ile eşit · ' +
-        new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
-    );
-  } catch (e) {
-    setSt(
-      '⚠ ' + (e.message === 'Failed to fetch' ? 'GitHub’a ulaşılamadı (internet?)' : e.message),
-      1
-    );
-  }
-  syncing = false;
-  if (again) {
-    again = false;
-    dirty();
-  }
-}
-
-function initSync() {
-  const c = ghCfg();
-  if (c) {
-    $('ghRepo').value = c.repo;
-    $('ghTok').placeholder = 'Kayıtlı (değiştirmek için yaz)';
-    setSt('Bağlı');
-    syncNow();
-  }
-  ghUpdateUI();
-  if ($('ghEnc')) {
-    $('ghEnc').addEventListener('change', () => {
-      const cur = ghCfg();
-      if (cur) {
-        cur.enc = $('ghEnc').checked;
-        ghSetCfg(cur);
-      }
-      ghUpdateUI();
-    });
-  }
-  $('ghSave').addEventListener('click', async () => {
-    let repo = $('ghRepo')
-      .value.trim()
-      .replace(/^https?:\/\/github\.com\//, '')
-      .replace(/\.git$|\/$/g, '');
-    const old = ghCfg(),
-      token = $('ghTok').value.trim() || (old && old.token) || '';
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
-      return msg('Depo adı “kullaniciadi/depo-adi” biçiminde olmalı.', 1);
-    if (!token) return msg('Erişim anahtarını (token) yapıştır.', 1);
-    let priv = null;
-    try {
-      const rr = await fetch(`https://api.github.com/repos/${repo}`, {
-        headers: ghHdr({ token }),
-        cache: 'no-store'
-      });
-      if (!rr.ok) return msg(ghErr(rr.status), 1);
-      const info = await rr.json();
-      priv = info && info.private === true ? true : info && info.private === false ? false : null;
-      if (priv === false) {
-        const ok = confirm(
-          'Bu depo HERKESE AÇIK (public)! Finansal verilerin internette görünür. Yine de bağlanılsın mı?'
-        );
-        if (!ok) return msg('Bağlantı iptal edildi.');
-      }
-    } catch (e) {
-      return msg(
-        e && e.message === 'Failed to fetch'
-          ? 'GitHub’a ulaşılamadı (internet?).'
-          : 'Depo bilgisi alınamadı.',
-        1
-      );
-    }
-    const enc = $('ghEnc') ? $('ghEnc').checked : true;
-    ghSetCfg({ repo, token, enc, priv });
-    $('ghTok').value = '';
-    $('ghTok').placeholder = 'Kayıtlı (değiştirmek için yaz)';
-    ghUpdateUI();
-    syncNow();
-  });
-  $('ghNow').addEventListener('click', () =>
-    ghCfg() ? syncNow() : msg('Önce depo ve anahtarı girip bağlanınız.', 1)
-  );
-  $('ghOff').addEventListener('click', () => {
-    ghSetCfg(null);
-    $('ghTok').placeholder = 'github_pat_…';
-    setSt('Bağlı değil');
-    ghUpdateUI();
-    msg('Bağlantı kaldırıldı. Veriler şu an sadece telefonda saklanmaktadır.');
-  });
-}
+function dirty() {}
 
 const AI_KEY = 'portfoy_ai';
 const AI_DEF_MODEL = 'gemini-flash-latest';
@@ -20321,7 +19839,6 @@ document.addEventListener('visibilitychange', () => {
     c = pinCfg();
   if (c && c.after >= 0 && hidAt && gap >= c.after * 1000) lockNow();
   else if (hidAt && !isLocked()) autoRefresh();
-  if (typeof ghCfg === 'function' && ghCfg()) syncNow();
   if (window.__swReg) window.__swReg.update().catch(() => {});
 });
 
@@ -20439,18 +19956,14 @@ document.addEventListener('visibilitychange', () => {
   );
   $('dt').value = today();
   S = localStore();
-  $('mode').textContent = '💾 Bu tarayıcıda';
+  $('mode').textContent = '💾 Yalnızca bu cihazda';
   S.start();
-  initSync();
   initAi();
   updatePinUI();
   setTheme(_ls('portfoy_theme', ''));
   setFs(_ls('portfoy_fs', 'm'));
   setCashMode(_ls('portfoy_cashmode', 'flex'));
   showLast();
-  try {
-    $('sheet').value = localStorage.getItem(SK) || '';
-  } catch (e) {}
   taSettingsUI();
   kapAlUI();
   mktUI();

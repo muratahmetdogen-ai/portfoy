@@ -8,7 +8,6 @@
 
   const SNAPSHOT_MARKER = "portfoy_migrated_v78";
   const DEVICE_KEY_NAME = "portfoy_devk_v1";
-  const ENC_GH_KEY = "portfoy_gh_enc";
   const ENC_AI_KEY = "portfoy_ai_enc";
 
   // ---------------------------------------------------------------------------
@@ -230,21 +229,7 @@
     },
 
     async migrateAndLoad() {
-      // Mevcut düz metin anahtarları kaybetmeden şifreli kopyaya taşır
-      try {
-        const plainGh = localStorage.getItem("portfoy_gh");
-        if (plainGh && !localStorage.getItem(ENC_GH_KEY)) {
-          const obj = JSON.parse(plainGh);
-          const enc = await this.encryptObj(obj);
-          if (enc) {
-            localStorage.setItem(ENC_GH_KEY, enc);
-            secretCache.gh = obj;
-          }
-        } else if (localStorage.getItem(ENC_GH_KEY)) {
-          secretCache.gh = await this.decryptObj(localStorage.getItem(ENC_GH_KEY));
-        }
-      } catch (e) { logError("secretMigrateGh", e); }
-
+      // Yalnızca AI anahtarını kaybetmeden şifreli kopyaya taşır (eski portfoy_gh sessizce yok sayılır)
       try {
         const plainAi = localStorage.getItem("portfoy_ai");
         if (plainAi && !localStorage.getItem(ENC_AI_KEY)) {
@@ -426,12 +411,81 @@
     return out;
   }
 
+  // ---------------------------------------------------------------------------
+  // 8. Yerel Yedekleme (Düz + Şifreli JSON + Capacitor Share Sheet)
+  // ---------------------------------------------------------------------------
+  const PortfoyBackup = {
+    async encode(rawJsonStr, opts) {
+      const wantEnc = !!(opts && opts.encrypt);
+      const encryptText = opts && typeof opts.encryptText === "function" ? opts.encryptText : null;
+      if (!wantEnc) return rawJsonStr;
+      if (!encryptText) throw new Error("Şifreli yedek için önce PIN kasasını açınız.");
+      const res = await encryptText(rawJsonStr);
+      if (!res || !res.iv || !res.ct) throw new Error("Yedek şifrelenemedi.");
+      return JSON.stringify({
+        app: "portfoy",
+        enc: 1,
+        v: 1,
+        saved: new Date().toISOString(),
+        iv: res.iv,
+        ct: res.ct
+      });
+    },
+
+    async decode(rawText, opts) {
+      const txt = String(rawText || "").trim();
+      if (!txt || !/^\{/.test(txt)) return txt;
+      let parsed;
+      try { parsed = JSON.parse(txt); } catch (e) { return txt; }
+      if (parsed && parsed.enc === 1 && parsed.iv && parsed.ct) {
+        const decryptText = opts && typeof opts.decryptText === "function" ? opts.decryptText : null;
+        if (!decryptText) throw new Error("Bu yedek şifreli — önce PIN kasasını açınız.");
+        return await decryptText(parsed.iv, parsed.ct);
+      }
+      return txt;
+    },
+
+    async shareFile(name, data) {
+      const cap = global.Capacitor && global.Capacitor.Plugins;
+      // 1) Capacitor Filesystem + Share (Android yerel Share Sheet)
+      if (cap && cap.Filesystem && cap.Share) {
+        const path = name;
+        await cap.Filesystem.writeFile({
+          path,
+          data,
+          directory: "CACHE",
+          encoding: "utf8"
+        });
+        const uriRes = await cap.Filesystem.getUri({ path, directory: "CACHE" });
+        if (uriRes && uriRes.uri) {
+          await cap.Share.share({
+            title: "Portföyüm Yedeği",
+            text: "Portföyüm yerel yedek dosyası",
+            files: [uriRes.uri],
+            dialogTitle: "Yedeği Kaydet veya Paylaş"
+          });
+          return "capacitor-share";
+        }
+      }
+      // 2) Web Share API (destekleyen mobil tarayıcılar)
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof File === "function") {
+        const f = new File([data], name, { type: "application/json" });
+        if (!navigator.canShare || navigator.canShare({ files: [f] })) {
+          await navigator.share({ title: "Portföyüm Yedeği", files: [f] });
+          return "web-share";
+        }
+      }
+      return null;
+    }
+  };
+
   // Dışa aktarım
   global.PortfoyGuard = {
     createPreMigrationSnapshot,
     restoreFromSnapshot,
     dialog: PortfoyDialog,
     secrets: PortfoySecrets,
+    backup: PortfoyBackup,
     logError,
     getErrors: () => errorLog.slice(),
     localISODate,

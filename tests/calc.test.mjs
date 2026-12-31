@@ -787,6 +787,50 @@ test('27. v92 UX: Hızlı Başlangıç onboarding ve Ayarlar Rehberi Göster kal
   assert.match(mainJs, /Harita için Al\/Sat sekmesinden en az bir pozisyon ekle/);
 });
 
+test('28. v94 Local-First: Google Sheets ve GitHub eşitleme tamamen kaldırıldı', () => {
+  const gSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-guard.js'), 'utf8');
+
+  // Google Sheets tamamen yok
+  assert.doesNotMatch(html, /id="sheet"|id="sheetBtn"|id="tplBtn"|id="kapTplBtn"|docs\.google\.com\/spreadsheets/);
+  assert.doesNotMatch(mainJs, /gvizJSONP|sheetCandidates|getSheetTable|sheetUrl|GOOGLEFINANCE|saveSheet|copyTpl|copyKapTpl/);
+
+  // GitHub eşitleme tamamen yok (portfoy_gh okuma/yazma yok)
+  assert.doesNotMatch(html, /id="ghRepo"|id="ghTok"|id="ghEnc"|id="ghSave"|id="ghNow"|id="ghOff"|id="ghSt"|GitHub ile otomatik yedek/);
+  assert.doesNotMatch(mainJs, /api\.github\.com|ghCfg|ghSetCfg|ghGet|ghPut|initSync|syncNow|GitHub ile eşit/);
+  assert.doesNotMatch(gSrc, /portfoy_gh_enc|ENC_GH_KEY/);
+
+  // Yerel yedekleme UI öne alındı
+  assert.match(html, /<h3>Yerel Yedekleme<\/h3>[\s\S]*id="bakEncChk"[\s\S]*id="exJ"/);
+});
+
+test('29. v94 Yerel Yedekleme: düz ve şifreli JSON round-trip + Android Share Sheet', async () => {
+  const raw = JSON.stringify({ trades: [{ sym: 'THYAO', side: 'buy', qty: 10, price: 300, date: '2026-12-30' }] });
+
+  // 1) Düz JSON round-trip
+  const plainOut = await guard.backup.encode(raw, { encrypt: false });
+  assert.equal(plainOut, raw);
+  const plainIn = await guard.backup.decode(plainOut, {});
+  assert.equal(plainIn, raw);
+
+  // 2) Şifreli JSON round-trip (mock AES-GCM encryptText/decryptText)
+  const fakeEncrypt = async (s) => ({ iv: 'IV123', ct: Buffer.from(s, 'utf8').toString('base64') });
+  const fakeDecrypt = async (iv, ct) => {
+    assert.equal(iv, 'IV123');
+    return Buffer.from(ct, 'base64').toString('utf8');
+  };
+  const encOut = await guard.backup.encode(raw, { encrypt: true, encryptText: fakeEncrypt });
+  const encParsed = JSON.parse(encOut);
+  assert.equal(encParsed.enc, 1);
+  assert.equal(encParsed.iv, 'IV123');
+  const decIn = await guard.backup.decode(encOut, { decryptText: fakeDecrypt });
+  assert.equal(decIn, raw);
+
+  // 3) Kasa kilitliyken şifreli yedek reddedilir
+  await assert.rejects(() => guard.backup.encode(raw, { encrypt: true }), /PIN kasasını açınız/);
+  await assert.rejects(() => guard.backup.decode(encOut, {}), /PIN kasasını açınız/);
+});
+
+
 
 
 
