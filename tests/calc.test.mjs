@@ -771,9 +771,9 @@ test('27. v92 UX: Hızlı Başlangıç onboarding ve Ayarlar Rehberi Göster kal
   const gSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-guard.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(rootDir, 'css/portfoy-ux.css'), 'utf8');
 
-  // Onboarding ve Rehberi Göster tamamen kaldırıldı
+  // Onboarding, Rehberi Göster ve sabit v77 sürüm etiketi tamamen kaldırıldı
   assert.doesNotMatch(gSrc, /enhanceOnboarding|showOnboarding|bindReopenOnboarding|pfOnboardCard|pfOnboardClose|portfoy_onboard_done/);
-  assert.doesNotMatch(html, /pfReopenOnboardBtn|Rehberi Göster|Hızlı Başlangıç/);
+  assert.doesNotMatch(html, /pfReopenOnboardBtn|Rehberi Göster|Hızlı Başlangıç|id="appVer"|>v77</);
   assert.doesNotMatch(cssSrc, /\.pf-onboard/);
   assert.equal(guard.showOnboarding, undefined);
 
