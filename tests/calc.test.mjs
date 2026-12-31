@@ -1200,6 +1200,57 @@ test('36. v99 Para birimine duyarlı AVGO/SHELL eşlemesi (SHELL:EUR->SHELL.AS, 
   assert.equal(rTry.prev, null);
 });
 
+test('37. v100 Günlük K/Z: ASELS (55 adet, 406.75 vs 395.85 -> +599.50 TL ~%2.75), Yahoo range=5d önceki işlem günü kapanışı ve bayat veri koruması', () => {
+  const exMatch = mainJs.match(/function extractYahooPrevClose\(res0\)\s*\{[\s\S]*?\n\}/);
+  const staleMatch = mainJs.match(/function isPrevStale\(p, nowMs\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(exMatch, 'extractYahooPrevClose bulunamadı');
+  assert.ok(staleMatch, 'isPrevStale bulunamadı');
+
+  const ctx = vm.createContext({ Map, Array, Number, Date });
+  vm.runInContext(exMatch[0] + '\n' + staleMatch[0], ctx);
+
+  // 1) ASELS.IS range=5d gerçek Yahoo yapısı: chartPreviousClose=364.25 (5 gün önce), önceki işlem günü=395.85, güncel=406.75
+  const aselsRes = {
+    meta: {
+      regularMarketPrice: 406.75,
+      chartPreviousClose: 364.25,
+      regularMarketTime: Math.floor(Date.parse('2026-12-31T15:09:57Z') / 1000)
+    },
+    timestamp: [
+      Math.floor(Date.parse('2026-12-25T07:00:00Z') / 1000),
+      Math.floor(Date.parse('2026-12-28T07:00:00Z') / 1000),
+      Math.floor(Date.parse('2026-12-29T07:00:00Z') / 1000),
+      Math.floor(Date.parse('2026-12-30T07:00:00Z') / 1000),
+      Math.floor(Date.parse('2026-12-31T15:09:57Z') / 1000)
+    ],
+    indicators: { quote: [{ close: [364.25, 365.0, 397.5, 395.85, 406.75] }] }
+  };
+  const exAsels = ctx.extractYahooPrevClose(aselsRes);
+  assert.equal(exAsels.price, 406.75);
+  assert.equal(exAsels.prev, 395.85, '5 gün önceki chartPreviousClose (364.25) değil bir önceki işlem günü (395.85) seçilmeli');
+  const qty = 55;
+  const dayPnl = (exAsels.price - exAsels.prev) * qty;
+  const dayPct = ((exAsels.price - exAsels.prev) / exAsels.prev) * 100;
+  assert.ok(Math.abs(dayPnl - 599.5) < 1e-6, `Günlük K/Z 599.50 olmalı, gelen: ${dayPnl}`);
+  assert.ok(Math.abs(dayPct - 2.753568) < 0.01, `Günlük % ~2.75 olmalı, gelen: ${dayPct}`);
+
+  // 2) Resmi regularMarketPreviousClose varsa önceliklidir (ABD/Avrupa/BIST)
+  const usRes = {
+    meta: { regularMarketPrice: 385.8, regularMarketPreviousClose: 393.69, chartPreviousClose: 399.65 },
+    timestamp: [Math.floor(Date.parse('2026-12-30T14:30:00Z') / 1000), Math.floor(Date.parse('2026-12-31T16:30:00Z') / 1000)],
+    indicators: { quote: [{ close: [393.69, 385.8] }] }
+  };
+  assert.equal(ctx.extractYahooPrevClose(usRes).prev, 393.69);
+
+  // 3) Bayat veri koruması: prevAt'siz eski Yahoo önbelleği veya >10 günlük prevAt bayat sayılır
+  const now = Date.parse('2026-12-31T16:00:00Z');
+  assert.equal(ctx.isPrevStale({ price: 406.75, prev: 364.25, src: 'Yahoo', at: now }, now), true);
+  assert.equal(ctx.isPrevStale({ price: 406.75, prev: 395.85, src: 'Yahoo', at: now, prevAt: now - 12 * 864e5 }, now), true);
+  assert.equal(ctx.isPrevStale({ price: 406.75, prev: 395.85, src: 'Yahoo', at: now, prevAt: now - 2 * 864e5 }, now), false);
+  assert.match(mainJs, /günlük değişim hesaplanamıyor \(bayat veri\)/);
+});
+
+
 
 
 

@@ -4847,11 +4847,24 @@ function priceOf(s) {
   return p && p.price > 0 ? p.price : null;
 }
 
+function isPrevStale(p, nowMs) {
+  if (!p || !(p.prev > 0)) return false;
+  const now = nowMs || Date.now();
+  // v95-v99 range=5d cache'inden kalma prevAt'siz Yahoo kayıtları bayat kabul edilir (yenilemede düzelir)
+  if (p.src === 'Yahoo' && !p.prevAt) return true;
+  if (p.at && now - p.at > 7 * 864e5) return true;
+  if (p.prevAt && now - p.prevAt > 10 * 864e5) return true;
+  return false;
+}
+
 function prevOf(s) {
   const m = mk(s);
   if (m === 'Nakit' || m === 'Döviz') return null;
   const p = prices[s.sym];
-  if (p && p.prev > 0) return p.prev;
+  if (p && p.prev > 0) {
+    if (isPrevStale(p)) return null;
+    return p.prev;
+  }
   if (!SNAPPREV.includes(s.sym)) return null;
   const td = today();
   for (let i = snaps.length - 1; i >= 0; i--) {
@@ -5621,6 +5634,55 @@ async function stockPrice(sym, cur) {
   return lastBad;
 }
 
+function extractYahooPrevClose(res0) {
+  const m = (res0 && res0.meta) || {};
+  const ts = Array.isArray(res0 && res0.timestamp) ? res0.timestamp : [];
+  const rawClose =
+    res0 &&
+    res0.indicators &&
+    res0.indicators.quote &&
+    res0.indicators.quote[0] &&
+    Array.isArray(res0.indicators.quote[0].close)
+      ? res0.indicators.quote[0].close
+      : [];
+
+  // Gün bazında tekilleştir (tatil/hafta sonu tekrarlarını ayıkla)
+  const byDay = new Map();
+  for (let i = 0; i < rawClose.length; i++) {
+    const v = Number(rawClose[i]);
+    if (!(v > 0)) continue;
+    const tSec = Number(ts[i]);
+    const ms = tSec > 0 ? tSec * 1000 : 0;
+    const dayKey = ms
+      ? new Date(ms).getUTCFullYear() + '-' + (new Date(ms).getUTCMonth() + 1) + '-' + new Date(ms).getUTCDate()
+      : 'idx_' + i;
+    byDay.set(dayKey, { close: v, at: ms || Date.now() });
+  }
+  const days = Array.from(byDay.values());
+
+  let px = Number(m.regularMarketPrice);
+  if (!(px > 0) && days.length) px = days[days.length - 1].close;
+
+  // 1) Resmi önceki işlem günü kapanışı varsa onu kullan (regularMarketPreviousClose / previousClose)
+  const officialPrev = Number(m.regularMarketPreviousClose || m.previousClose || 0);
+  if (officialPrev > 0) {
+    const prevAt = days.length >= 2 ? days[days.length - 2].at : (m.regularMarketTime ? m.regularMarketTime * 1000 - 864e5 : Date.now());
+    return { price: px, prev: officialPrev, prevAt };
+  }
+
+  // 2) range=5d yanıtında en az 2 farklı işlem günü varsa sondan bir önceki işlem gününün kapanışını al
+  //    (meta.chartPreviousClose 5 gün önceki kapanıştır — ASLA dünkü kapanış olarak kullanılmaz!)
+  if (days.length >= 2) {
+    const prevDay = days[days.length - 2];
+    return { price: px, prev: prevDay.close, prevAt: prevDay.at };
+  }
+
+  // 3) Yalnızca tek günlük veri varsa son çare chartPreviousClose
+  const fallbackPrev = Number(m.chartPreviousClose || 0) || null;
+  const fallbackAt = m.regularMarketTime ? m.regularMarketTime * 1000 - 864e5 : Date.now();
+  return { price: px, prev: fallbackPrev, prevAt: fallbackPrev ? fallbackAt : null };
+}
+
 async function _stockPrice(tick, cur) {
   const path = '/v8/finance/chart/' + encodeURIComponent(tick) + '?interval=1d&range=5d';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -5631,25 +5693,18 @@ async function _stockPrice(tick, cur) {
     const res0 = j && j.chart && j.chart.result && j.chart.result[0];
     const m = res0 && res0.meta;
     if (m) {
-      let px = Number(m.regularMarketPrice);
-      let pv = Number(m.chartPreviousClose || m.previousClose || 0) || null;
-      const cl =
-        res0.indicators &&
-        res0.indicators.quote &&
-        res0.indicators.quote[0] &&
-        Array.isArray(res0.indicators.quote[0].close)
-          ? res0.indicators.quote[0].close.filter(x => Number(x) > 0).map(Number)
-          : [];
-      if (!(px > 0) && cl.length) px = cl[cl.length - 1];
-      if (!pv && cl.length >= 2) pv = cl[cl.length - 2];
+      const ex = extractYahooPrevClose(res0);
+      const px = ex.price;
+      const pv = ex.prev;
+      const prevAt = ex.prevAt;
       if (px > 0) {
         const mc = m.currency ? String(m.currency).toUpperCase() : '';
         if (mc && mc !== cur) {
           const conv = convertPxCurrency(px, pv, mc, cur);
-          if (conv && conv.price > 0) return conv;
+          if (conv && conv.price > 0) return { price: conv.price, prev: conv.prev, prevAt };
           return { bad: m.currency };
         }
-        return { price: px, prev: pv };
+        return { price: px, prev: pv, prevAt };
       }
     }
     if (attempt === 0) await new Promise(r => setTimeout(r, 350));
@@ -5753,6 +5808,7 @@ async function _refresh() {
           sym: s.sym,
           price: r.price,
           prev: r.prev || null,
+          prevAt: r.prevAt || null,
           at: _at,
           src
         });
@@ -6522,12 +6578,16 @@ function posCard(s, totVal, full) {
       : '');
   const main =
     kmode === 'day' ? (s.day != null ? { a: s.day, p: s.dayPct } : null) : { a: s.pl, p: s.plp };
+  const pRec = prices[s.sym];
+  const staleDay = kmode === 'day' && !main && pRec && isPrevStale(pRec);
   const right =
     m === 'Nakit'
       ? `<b>${hide ? '•••• ' + cs(s.cur) : fmt(s.qty) + ' ' + cs(s.cur)}</b>`
       : main
         ? `<b class="${cls(main.a)}">${Dp(main.a, s.cur, true)}</b><div class="${cls(main.a)} sm">${pct(main.p)}</div>`
-        : '<b class="mut">—</b><div class="mut sm">günlük veri yok</div>';
+        : staleDay
+          ? '<b class="mut">—</b><div class="mut sm">günlük değişim hesaplanamıyor (bayat veri)</div>'
+          : '<b class="mut">—</b><div class="mut sm">günlük veri yok</div>';
   const name = m === 'Nakit' ? 'Nakit' + (s.cur === 'TRY' ? '' : ' ' + s.cur) : s.sym,
     sub =
       m === 'Nakit'
