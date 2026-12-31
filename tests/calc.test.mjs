@@ -767,21 +767,22 @@ test('26. v91 Analiz Özet başlığı, üst yerleşim, Risk Katkısı mini-bar 
   assert.match(advSrc, /aria-label="A4 PDF olarak yazdır"/);
 });
 
-test('27. v91 Faz 4 UX: 2 adımlı onboarding (Al/Sat + tekrar göster), 44px hedefler, boş durumlar ve reduced-motion', () => {
+test('27. v92 UX: Hızlı Başlangıç onboarding ve Ayarlar Rehberi Göster kaldırıldı; 44px hedefler, boş durumlar ve reduced-motion korunuyor', () => {
   const gSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-guard.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(rootDir, 'css/portfoy-ux.css'), 'utf8');
 
-  assert.match(gSrc, /<em>Al\/Sat<\/em>/);
-  assert.match(gSrc, /min-height:44px;min-width:44px/);
-  assert.match(gSrc, /function showOnboarding\(\)/);
-  assert.match(html, /id="pfReopenOnboardBtn"/);
+  // Onboarding ve Rehberi Göster tamamen kaldırıldı
+  assert.doesNotMatch(gSrc, /enhanceOnboarding|showOnboarding|bindReopenOnboarding|pfOnboardCard|pfOnboardClose|portfoy_onboard_done/);
+  assert.doesNotMatch(html, /pfReopenOnboardBtn|Rehberi Göster|Hızlı Başlangıç/);
+  assert.doesNotMatch(cssSrc, /\.pf-onboard/);
+  assert.equal(guard.showOnboarding, undefined);
 
-  // 44px dokunma hedefleri ve reduced-motion
+  // 44px dokunma hedefleri ve reduced-motion korunuyor
   assert.match(cssSrc, /\.pf-mkt-refresh[\s\S]*min-width:\s*44px[\s\S]*min-height:\s*44px/);
   assert.match(cssSrc, /\.pf-adv-mini-btn[\s\S]*min-height:\s*44px/);
   assert.match(cssSrc, /prefers-reduced-motion:\s*reduce/);
 
-  // Yönlendirici boş durum metinleri
+  // Yönlendirici boş durum metinleri korunuyor
   assert.match(mainJs, /Al\/Sat sekmesinden ilk işlemini ekleyebilirsin/);
   assert.match(mainJs, /Harita için Al\/Sat sekmesinden en az bir pozisyon ekle/);
 });

@@ -54,22 +54,6 @@
   cursor: pointer;
 }
 
-/* 2 Adımlı İlk Açılış Rehberi */
-.pf-onboard {
-  margin: 0 0 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(46, 229, 157, 0.35);
-  background: linear-gradient(135deg, rgba(28, 37, 71, 0.14), rgba(46, 229, 157, 0.08));
-}
-
-.pf-onboard-steps {
-  margin: 8px 0 12px;
-  padding-left: 18px;
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
-
 /* Katlanabilir Gelişmiş Form Alanları */
 .pf-adv-toggle {
   grid-column: 1 / -1;
@@ -131,7 +115,7 @@
 }
 
 @media print {
-  #nav, .pf-onboard, .pf-adv-toggle, #offbar, #lock {
+  #nav, .pf-adv-toggle, #offbar, #lock {
     display: none !important;
   }
   body {

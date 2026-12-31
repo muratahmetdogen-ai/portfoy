@@ -328,45 +328,6 @@
     };
   }
 
-  function enhanceOnboarding(forceShow) {
-    const pf = document.getElementById("t-pf");
-    if (!pf || document.getElementById("pfOnboardCard")) return;
-    if (!forceShow && localStorage.getItem("portfoy_onboard_done") === "1") return;
-    const card = document.createElement("div");
-    card.id = "pfOnboardCard";
-    card.className = "pf-onboard";
-    card.innerHTML = [
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">',
-      '  <strong>Portföyüm\'e Hoş Geldin (Hızlı Başlangıç)</strong>',
-      '  <button type="button" id="pfOnboardClose" class="s" style="min-height:44px;min-width:44px;padding:6px 14px;" aria-label="Hızlı başlangıç rehberini kapat">Kapat</button>',
-      '</div>',
-      '<ol class="pf-onboard-steps">',
-      '  <li><strong>İlk varlığını ekle:</strong> Alt menüden <em>Al/Sat</em> sekmesine geçip Kod, Adet ve Fiyat gir.</li>',
-      '  <li><strong>Üyeliksiz takip et:</strong> Verilerin yalnızca cihazında saklanır; Google Tablo, GitHub ve AI yorumları isteğe bağlıdır.</li>',
-      '</ol>'
-    ].join("");
-    pf.prepend(card);
-    card.querySelector("#pfOnboardClose").onclick = () => {
-      localStorage.setItem("portfoy_onboard_done", "1");
-      card.remove();
-    };
-  }
-
-  function showOnboarding() {
-    try { localStorage.removeItem("portfoy_onboard_done"); } catch (e) {}
-    enhanceOnboarding(true);
-    const pfBtn = document.querySelector('nav [data-tab="pf"], button[data-tab="pf"]');
-    if (pfBtn && typeof pfBtn.click === "function") pfBtn.click();
-  }
-
-  function bindReopenOnboarding() {
-    const btn = document.getElementById("pfReopenOnboardBtn");
-    if (btn && !btn.dataset.pfBound) {
-      btn.dataset.pfBound = "1";
-      btn.addEventListener("click", showOnboarding);
-    }
-  }
-
   // ---------------------------------------------------------------------------
   // 7. P1: XIRR ve Reel Getiri (TÜFE / USD / Altın) + CSV İçe Aktarım / A4 PDF
   // ---------------------------------------------------------------------------
@@ -477,8 +438,7 @@
     computeXIRRDecimal,
     computeXIRR,
     computeRealReturn,
-    parseCsvTransactions,
-    showOnboarding
+    parseCsvTransactions
   };
 
   // İlk açılışta veri koruma snapshot'ını HEMEN çalıştır
@@ -488,8 +448,6 @@
     PortfoySecrets.migrateAndLoad();
     setupLockInertObserver();
     enhanceAddForm();
-    enhanceOnboarding();
-    bindReopenOnboarding();
   }
 
   if (document.readyState === "loading") {
