@@ -12,10 +12,14 @@
   const TOKEN_KEY = "portfoy_drive_token_enc";
   const META_KEY = "portfoy_drive_meta";
 
-  // Google Cloud Console'dan alınan Android / Web OAuth Client ID buraya (veya window.GOOGLE_DRIVE_CLIENT_ID) girilir.
-  let GOOGLE_DRIVE_CLIENT_ID = (typeof global.GOOGLE_DRIVE_CLIENT_ID === "string" && global.GOOGLE_DRIVE_CLIENT_ID) || "";
+  const DEFAULT_GOOGLE_DRIVE_CLIENT_ID =
+    "129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0.apps.googleusercontent.com";
+  let GOOGLE_DRIVE_CLIENT_ID =
+    (typeof global.GOOGLE_DRIVE_CLIENT_ID === "string" && global.GOOGLE_DRIVE_CLIENT_ID) ||
+    DEFAULT_GOOGLE_DRIVE_CLIENT_ID;
 
   let memToken = null;
+  let socialInitedFor = "";
 
   function safeLSGet(k) {
     try {
@@ -50,6 +54,19 @@
     return !!(memToken && memToken.accessToken) || !!getMeta().connected;
   }
 
+  function createPreRestoreSnapshot(rawJsonStr) {
+    try {
+      if (!global.localStorage) return null;
+      const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const key = "portfoy_backup_pre_drive_" + ts;
+      const payload = typeof rawJsonStr === "string" && rawJsonStr.trim() ? rawJsonStr : "{}";
+      global.localStorage.setItem(key, payload);
+      return key;
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function saveToken(tokObj) {
     memToken = tokObj || null;
     if (!tokObj) {
@@ -82,8 +99,16 @@
     return null;
   }
 
+  function resolveProvider(opts) {
+    return (
+      (opts && opts.authProvider) ||
+      (global.Capacitor && global.Capacitor.Plugins && (global.Capacitor.Plugins.SocialLogin || global.Capacitor.Plugins.GoogleAuth)) ||
+      null
+    );
+  }
+
   async function connect(opts) {
-    const provider = (opts && opts.authProvider) || (global.Capacitor && global.Capacitor.Plugins && (global.Capacitor.Plugins.GoogleAuth || global.Capacitor.Plugins.SocialLogin));
+    const provider = resolveProvider(opts);
     const cid = (opts && opts.clientId) || getClientId();
     if (!provider && !cid) {
       throw new Error("Google Drive Client ID henüz yapılandırılmadı. Önce Google Cloud Console'dan Android OAuth Client ID oluşturup ekleyin.");
@@ -91,19 +116,29 @@
     if (!provider) {
       throw new Error("Google oturum açma eklentisi bu ortamda bulunamadı (Android APK gerektirir).");
     }
+    // @capgo/capacitor-social-login: yalnızca kullanıcı Bağlan dediğinde lazy initialize
+    if (typeof provider.initialize === "function" && socialInitedFor !== cid) {
+      await provider.initialize({
+        google: {
+          webClientId: cid,
+          mode: "online"
+        }
+      });
+      socialInitedFor = cid;
+    }
     const res =
-      typeof provider.signIn === "function"
-        ? await provider.signIn({ scopes: [DRIVE_SCOPE], clientId: cid })
-        : typeof provider.login === "function"
-          ? await provider.login({ provider: "google", options: { scopes: [DRIVE_SCOPE] } })
+      typeof provider.login === "function"
+        ? await provider.login({ provider: "google", options: { scopes: [DRIVE_SCOPE] } })
+        : typeof provider.signIn === "function"
+          ? await provider.signIn({ scopes: [DRIVE_SCOPE], clientId: cid })
           : null;
     const accessToken =
-      (res && res.authentication && res.authentication.accessToken) ||
       (res && res.result && res.result.accessToken && res.result.accessToken.token) ||
-      (res && res.accessToken) ||
+      (res && res.authentication && res.authentication.accessToken) ||
+      (res && res.accessToken && (typeof res.accessToken === "string" ? res.accessToken : res.accessToken.token)) ||
       "";
     if (!accessToken) throw new Error("Google Drive yetkilendirmesi tamamlanamadı.");
-    const email = (res && res.email) || (res && res.result && res.result.profile && res.result.profile.email) || "";
+    const email = (res && res.result && res.result.profile && res.result.profile.email) || (res && res.email) || "";
     await saveToken({ accessToken, savedAt: Date.now() });
     const meta = { ...getMeta(), connected: true, email };
     safeLSSet(META_KEY, meta);
@@ -111,9 +146,10 @@
   }
 
   async function disconnect(opts) {
-    const provider = (opts && opts.authProvider) || (global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.GoogleAuth);
+    const provider = resolveProvider(opts);
     try {
-      if (provider && typeof provider.signOut === "function") await provider.signOut();
+      if (provider && typeof provider.logout === "function") await provider.logout({ provider: "google" });
+      else if (provider && typeof provider.signOut === "function") await provider.signOut();
     } catch (e) {}
     await saveToken(null);
     safeLSSet(META_KEY, { connected: false, email: "", lastBackupAt: null });
@@ -268,6 +304,19 @@
           try {
             const decFn = hooks && typeof hooks.getDecryptFn === "function" ? hooks.getDecryptFn() : null;
             const txt = await restoreFromDrive({ decryptText: decFn });
+            const confirmMsg =
+              "Google Drive yedeği mevcut verilerin üzerine yazılacak. Devam etmeden önce yerel güvenlik yedeği alınacak. Onaylıyor musunuz?";
+            const ask =
+              (hooks && typeof hooks.confirm === "function" && hooks.confirm) ||
+              (global.PortfoyGuard && global.PortfoyGuard.dialog && typeof global.PortfoyGuard.dialog.confirm === "function" && global.PortfoyGuard.dialog.confirm) ||
+              (typeof global.confirm === "function" ? (m) => global.confirm(m) : () => true);
+            const ok = await ask(confirmMsg);
+            if (!ok) {
+              notify("Geri yükleme iptal edildi.");
+              return;
+            }
+            const currentRaw = hooks && typeof hooks.exportJson === "function" ? hooks.exportJson() : "{}";
+            createPreRestoreSnapshot(currentRaw);
             if (hooks && typeof hooks.importJson === "function") await hooks.importJson(txt);
             notify("Google Drive yedeği geri yüklendi ✓");
           } catch (e) {
@@ -299,6 +348,7 @@
     setClientId,
     getMeta,
     isConnected,
+    createPreRestoreSnapshot,
     connect,
     disconnect,
     backupToDrive,

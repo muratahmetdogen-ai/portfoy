@@ -1038,6 +1038,115 @@ test('32. v95 Google Drive appDataFolder (portfoy-drive.js): varsayılan kapalı
   assert.equal(store.get(drv.TOKEN_KEY), undefined);
 });
 
+test('33. v96 Google Drive Android OAuth Client ID, SocialLogin lazy init/login/logout, pre-restore snapshot ve build-apk.yml', async () => {
+  const driveSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-drive.js'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  const wf = fs.readFileSync(path.join(rootDir, '.github/workflows/build-apk.yml'), 'utf8');
+
+  // 1) Paket ve Android workflow doğrulaması
+  assert.ok(pkg.dependencies['@capgo/capacitor-social-login'], 'capacitor-social-login bağımlılığı olmalı');
+  assert.match(wf, /ModifiedMainActivityForSocialLoginPlugin/);
+  assert.match(wf, /handleGoogleLoginIntent/);
+  assert.match(wf, /129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0\.apps\.googleusercontent\.com/);
+
+  // 2) SocialLogin lazy initialize + login + logout mock testi
+  const store = new Map();
+  let initCalls = 0, loginCalls = 0, logoutCalls = 0;
+  let capturedInit = null, capturedLogin = null;
+  const mockSocial = {
+    initialize: async (cfg) => { initCalls++; capturedInit = cfg; },
+    login: async (req) => {
+      loginCalls++;
+      capturedLogin = req;
+      return { result: { accessToken: { token: 'sl-tok-99' }, profile: { email: 'user@gmail.com' } } };
+    },
+    logout: async () => { logoutCalls++; }
+  };
+
+  const win = {
+    PortfoyGuard: guard,
+    Capacitor: { Plugins: { SocialLogin: mockSocial } },
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    }
+  };
+  const ctx = vm.createContext({
+    window: win,
+    globalThis: win,
+    localStorage: win.localStorage,
+    encodeURIComponent, Date, Object, JSON, Error, String, Boolean, console
+  });
+  vm.runInContext(driveSrc, ctx);
+  const drv = win.PortfoyDrive;
+
+  // Açılışta 0 çağrı ve varsayılan Client ID yüklü
+  assert.equal(drv.getClientId(), '129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0.apps.googleusercontent.com');
+  assert.equal(initCalls, 0);
+  assert.equal(loginCalls, 0);
+
+  // Bağlan -> lazy initialize + drive.appdata scope
+  const meta = await drv.connect();
+  assert.equal(initCalls, 1);
+  assert.equal(loginCalls, 1);
+  assert.equal(capturedInit.google.webClientId, drv.getClientId());
+  assert.deepEqual(Array.from(capturedLogin.options.scopes), ['https://www.googleapis.com/auth/drive.appdata']);
+  assert.equal(meta.connected, true);
+  assert.equal(meta.email, 'user@gmail.com');
+
+  // Pre-restore snapshot anahtarı oluşur
+  const snapKey = drv.createPreRestoreSnapshot('{"trades":[{"sym":"THYAO"}]}');
+  assert.match(snapKey, /^portfoy_backup_pre_drive_/);
+  assert.equal(store.get(snapKey), '{"trades":[{"sym":"THYAO"}]}');
+
+  // Bağlantıyı kes -> logout çağrılır
+  await drv.disconnect();
+  assert.equal(logoutCalls, 1);
+  assert.equal(drv.isConnected(), false);
+});
+
+test('34. v96 KAP sessiz önbellek / manuel hata bannerı ve heroErr önbellek vs alınamadı ayrımı', () => {
+  // 1) KAP: manual flag + hasFreshCache koruması
+  assert.match(mainJs, /async function kapDirect\(manual = false\)/);
+  assert.match(mainJs, /const hasFreshCache = !!\(kap && Array\.isArray\(kap\.items\)/);
+  assert.match(mainJs, /if \(manual \|\| !hasFreshCache\)/);
+  assert.match(mainJs, /kapRefBtn'\)\?\.addEventListener\('click', \(\) => kapDirect\(true\)\)/);
+  assert.doesNotMatch(mainJs, /Ayarlar → KAP’tan kısa ad ekle/);
+
+  // 2) heroErr: önbellekte fiyatı olan semboller "önbellekten", olmayanlar "alınamadı" olarak ayrılır
+  const heroMatch = mainJs.match(/function heroErr\(\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(heroMatch, 'heroErr fonksiyonu bulunamadı');
+  const runHero = (fail, pricesObj) => {
+    const ctx = vm.createContext({
+      LASTERR: { fail, dbg: [] },
+      HERR_OPEN: false,
+      prices: pricesObj,
+      esc: s => String(s),
+      Date, String, RegExp
+    });
+    vm.runInContext(heroMatch[0], ctx);
+    return ctx.heroErr();
+  };
+
+  // Tümü önbellekten
+  const hCached = runHero(['AVGO', 'SHELL'], {
+    AVGO: { price: 393.69, at: Date.now() - 3600e3, src: 'Önbellek' },
+    SHELL: { price: 98.8, at: Date.now() - 3600e3, src: 'Önbellek' }
+  });
+  assert.match(hCached, /ℹ 2 fiyat önbellekten/);
+  assert.doesNotMatch(hCached, /2 fiyat alınamadı/);
+  assert.match(hCached, /AVGO — canlı kaynak yanıt vermedi · son güncelleme:/);
+
+  // 1 alınamadı + 1 önbellekten
+  const hMixed = runHero(['AVGO', 'XYZ'], {
+    AVGO: { price: 393.69, at: Date.now() - 3600e3, src: 'Önbellek' }
+  });
+  assert.match(hMixed, /⚠ 1 fiyat alınamadı · 1 önbellekten/);
+  assert.match(hMixed, /XYZ — canlı kaynak yanıt vermedi · son güncelleme: yok/);
+});
+
+
 
 
 
