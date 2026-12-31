@@ -603,4 +603,137 @@ test('20. v88 UI: Ayarlarda Hisse Kataloğu paneli yok, Pazar yanındaki ↻ but
   assert.equal(errToasts[0].bad, true);
 });
 
+function loadAdvanced() {
+  const src = fs.readFileSync(path.join(rootDir, 'js/portfoy-advanced.js'), 'utf8');
+  const store = new Map();
+  const win = {
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    }
+  };
+  const ctx = vm.createContext({
+    window: win,
+    globalThis: win,
+    localStorage: win.localStorage,
+    Math, Date, Number, String, Array, Object, JSON, RegExp, Error, Map, Set, console
+  });
+  vm.runInContext(src, ctx);
+  return { adv: win.PortfoyAdvanced, store };
+}
+
+test('21. P1 Reel Getiri: TÜFE/USD/Altın formülü, TCMB/WB/Yahoo ayrıştırıcıları, eski manuel kart yok', () => {
+  const { adv } = loadAdvanced();
+  // Eski manuel TÜFE kartı kaldırıldı
+  assert.doesNotMatch(guardSrc, /injectP1AnalyticsCard|pfP1RealCard|pfCpiPct/);
+
+  // Formül: (1+0.50)/(1+0.25)-1 = +20%
+  assert.ok(Math.abs(adv.realReturnFormula(50, 25) - 20) < 1e-9);
+  const rr = adv.computeRealReturns(50, { cpiPct: 25, usdPct: 20, goldPct: 50, delayed: true });
+  assert.equal(rr.insufficient, false);
+  assert.equal(rr.delayed, true);
+  assert.ok(Math.abs(rr.cpiReal - 20) < 1e-9);
+  assert.ok(Math.abs(rr.usdReal - 25) < 1e-9);
+  assert.ok(Math.abs(rr.goldReal - 0) < 1e-9);
+
+  // Yetersiz veri: sessiz 0 dönmez
+  const empty = adv.computeRealReturns(null, null);
+  assert.equal(empty.insufficient, true);
+  assert.equal(empty.cpiReal, null);
+
+  // TCMB HTML + World Bank JSON + Yahoo chart ayrıştırma
+  const tcmb = adv.parseTcmbTufeHtml('<table><tr><td>11-2026</td><td>31,07</td><td>1,25</td></tr></table>');
+  assert.equal(tcmb.date, '11-2026');
+  assert.equal(tcmb.cpiPct, 31.07);
+  const wb = adv.parseWorldBankCpiJson([{}, [{ date: '2025', value: 34.5 }]]);
+  assert.equal(wb.cpiPct, 34.5);
+  const yh = adv.parseYahooChartSeries({ chart: { result: [{ indicators: { quote: [{ close: [30, 33, 36] }] } }] } });
+  assert.ok(Math.abs(yh.changePct - 20) < 1e-9);
+});
+
+test('22. P1 VaR/CVaR (tarihsel) ve HHI çeşitlendirme skoru', () => {
+  const { adv } = loadAdvanced();
+  // Bilinen 20 günlük seri: en kötü 2 gün -0.10 ve -0.05, diğer 18 gün +0.01
+  const series = [-0.10, -0.05, ...new Array(18).fill(0.01)];
+  const v = adv.computeHistoricalVaR(series, 20);
+  assert.equal(v.insufficient, false);
+  assert.ok(Math.abs(v.var95 - 10) < 1e-9);
+  assert.ok(Math.abs(v.cvar95 - 10) < 1e-9);
+  assert.ok(v.cvar95 >= v.var95);
+  assert.equal(adv.computeHistoricalVaR([-0.01, 0.02], 20).insufficient, true);
+
+  // HHI: tek varlık = 1.0, 10 eşit varlık = 0.1
+  const h1 = adv.computeHHI([1000]);
+  assert.ok(Math.abs(h1.hhi - 1) < 1e-9);
+  const h10 = adv.computeHHI(new Array(10).fill(100));
+  assert.ok(Math.abs(h10.hhi - 0.1) < 1e-9);
+  assert.ok(Math.abs(h10.effectiveN - 10) < 1e-9);
+  assert.equal(adv.computeHHI([]).insufficient, true);
+});
+
+test('23. P1 Bileşen Risk Katkısı (MRC): toplamı ≈ %100 ve yetersiz veri kontrolü', () => {
+  const { adv } = loadAdvanced();
+  const rA = Array.from({ length: 30 }, (_, i) => (i % 2 === 0 ? 0.02 : -0.015));
+  const rB = Array.from({ length: 30 }, (_, i) => (i % 3 === 0 ? -0.01 : 0.008));
+  const rC = Array.from({ length: 30 }, (_, i) => (i % 4 === 0 ? 0.03 : -0.005));
+  const res = adv.computeRiskContributions([
+    { sym: 'THYAO', weight: 0.5, returns: rA },
+    { sym: 'AAPL', weight: 0.3, returns: rB },
+    { sym: 'GRAM', weight: 0.2, returns: rC }
+  ], 20);
+  assert.equal(res.insufficient, false);
+  const sumPct = res.items.reduce((s, x) => s + x.contribPct, 0);
+  assert.ok(Math.abs(sumPct - 100) < 1e-6, `Risk katkısı toplamı 100 olmalı, gelen: ${sumPct}`);
+  assert.equal(adv.computeRiskContributions([{ sym: 'X', weight: 1, returns: [0.01, 0.02] }], 20).insufficient, true);
+});
+
+test('24. P1 Hedef Dağılım & Rebalancing: yeni nakitle satışsız öneri + satış gerektiren fark ayrımı', () => {
+  const { adv } = loadAdvanced();
+  // Mevcut: Hisse TR 80.000, Altın 20.000 (Toplam 100.000). Hedef: %50 TR, %50 Altın.
+  // Satışlı fark: TR -30.000 (sat), Altın +30.000 (al).
+  // Yeni nakit 20.000 (satışsız): gelecek toplam 120.000 -> TR hedef 60.000 (fazla, 0 al), Altın hedef 60.000 (40.000 eksik) -> tüm 20.000 Altın'a gider!
+  const reb = adv.computeRebalancing(
+    { 'Hisse TR': 80000, 'Altın': 20000 },
+    { 'Hisse TR': 50, 'Altın': 50 },
+    20000
+  );
+  assert.equal(reb.insufficient, false);
+  const tr = reb.rows.find(r => r.cat === 'Hisse TR');
+  const au = reb.rows.find(r => r.cat === 'Altın');
+  assert.ok(Math.abs(tr.tradeDiffTL - (-30000)) < 1e-6);
+  assert.ok(Math.abs(au.tradeDiffTL - 30000) < 1e-6);
+  assert.equal(tr.newCashBuyTL, 0);
+  assert.ok(Math.abs(au.newCashBuyTL - 20000) < 1e-6);
+  assert.match(reb.note, /vergi ve komisyon/i);
+  assert.equal(adv.computeRebalancing({}, { 'Hisse TR': 100 }, 0).insufficient, true);
+});
+
+test('25. P1 Temettü Projeksiyonu ve Makro Şok Simülatörü', () => {
+  const { adv } = loadAdvanced();
+  const div = adv.computeDividendProjection([
+    { side: 'div', sym: 'TUPRS', cur: 'TRY', qty: 1, price: 6000, date: '2026-04-15' },
+    { side: 'div', sym: 'AAPL', cur: 'USD', qty: 1, price: 100, date: '2026-08-15' }
+  ], { USD: 40 }, '2026-12-31');
+  assert.equal(div.insufficient, false);
+  assert.equal(div.annual, 10000);
+  assert.equal(div.quarterly, 2500);
+  assert.ok(Math.abs(div.monthly - 10000 / 12) < 1e-6);
+  assert.equal(adv.computeDividendProjection([], {}, '2026-12-31').insufficient, true);
+
+  // Makro şok: BIST -20%, USD +20%, Altın -15%, Faiz 0%
+  const sh = adv.simulateMacroShock([
+    { sym: 'THYAO', cat: 'Hisse TR', cur: 'TRY', val: 100000 },
+    { sym: 'AAPL', cat: 'Hisse ABD/Avrupa', cur: 'USD', val: 50000 },
+    { sym: 'GRAM', cat: 'Altın', cur: 'TRY', val: 40000 }
+  ], { bistPct: -20, usdPct: 20, goldPct: -15, ratePct: 0 });
+  // Beklenen: 80.000 + 60.000 + 34.000 = 174.000 (fark -16.000)
+  assert.equal(sh.insufficient, false);
+  assert.equal(sh.baseTotal, 190000);
+  assert.equal(sh.shockedTotal, 174000);
+  assert.equal(sh.diffTL, -16000);
+  assert.equal(adv.simulateMacroShock([], { bistPct: -20 }).insufficient, true);
+});
+
+
 

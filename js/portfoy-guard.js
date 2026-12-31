@@ -450,41 +450,6 @@
     return out;
   }
 
-  function injectP1AnalyticsCard() {
-    const kzv = document.getElementById("kzv");
-    if (!kzv || document.getElementById("pfP1RealCard")) return;
-    const box = document.createElement("div");
-    box.id = "pfP1RealCard";
-    box.className = "pf-p1-card";
-    box.innerHTML = [
-      '<div class="row"><strong>Reel Getiri (TÜFE / USD / Altın) &amp; XIRR</strong><button type="button" id="pfPrintPdfBtn" class="s" style="min-height:36px;padding:4px 10px;">A4 PDF Yazdır</button></div>',
-      '<div class="g2" style="margin-top:8px;">',
-      '  <div><label for="pfNomPct">Nominal Getiri (%)</label><input id="pfNomPct" type="number" step="0.1" value="45"></div>',
-      '  <div><label for="pfCpiPct">Dönem TÜFE (%)</label><input id="pfCpiPct" type="number" step="0.1" value="35"></div>',
-      '  <div><label for="pfUsdPct">Dönem USD/TRY (%)</label><input id="pfUsdPct" type="number" step="0.1" value="22"></div>',
-      '  <div><label for="pfGoldPct">Dönem Gram Altın (%)</label><input id="pfGoldPct" type="number" step="0.1" value="38"></div>',
-      '</div>',
-      '<button type="button" id="pfCalcRealBtn" class="p" style="margin-top:8px;width:100%;min-height:42px;">Reel Getiriyi Hesapla</button>',
-      '<div class="pf-p1-grid" id="pfRealOut">',
-      '  <div class="pf-p1-stat"><small>TÜFE\'ye Göre Reel</small><strong id="pfRealCpi">—</strong></div>',
-      '  <div class="pf-p1-stat"><small>USD\'ye Göre Reel</small><strong id="pfRealUsd">—</strong></div>',
-      '  <div class="pf-p1-stat"><small>Altına Göre Reel</small><strong id="pfRealGold">—</strong></div>',
-      '</div>'
-    ].join("");
-    kzv.appendChild(box);
-
-    const fmtPct = (v) => (v >= 0 ? "+" : "") + v.toFixed(2).replace(".", ",") + "%";
-    const runCalc = () => {
-      const nom = Number(box.querySelector("#pfNomPct").value || 0);
-      box.querySelector("#pfRealCpi").textContent = fmtPct(computeRealReturn(nom, box.querySelector("#pfCpiPct").value));
-      box.querySelector("#pfRealUsd").textContent = fmtPct(computeRealReturn(nom, box.querySelector("#pfUsdPct").value));
-      box.querySelector("#pfRealGold").textContent = fmtPct(computeRealReturn(nom, box.querySelector("#pfGoldPct").value));
-    };
-    box.querySelector("#pfCalcRealBtn").onclick = runCalc;
-    box.querySelector("#pfPrintPdfBtn").onclick = () => global.print();
-    runCalc();
-  }
-
   // Dışa aktarım
   global.PortfoyGuard = {
     createPreMigrationSnapshot,
@@ -508,7 +473,6 @@
     setupLockInertObserver();
     enhanceAddForm();
     enhanceOnboarding();
-    injectP1AnalyticsCard();
   }
 
   if (document.readyState === "loading") {
