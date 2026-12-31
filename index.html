@@ -3845,7 +3845,7 @@ try {
   <div><label id="qtyL" for="qty">Adet</label><input id="qty" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="mut sm" id="qtyMax" style="margin-top:3px"></div></div>
   <div><label id="prcL" for="prc">Fiyat</label><input id="prc" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <div><label for="comm">Komisyon</label><input id="comm" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0"></div>
-  <div><label for="brk">Aracı Kurum</label><input id="brk" placeholder="Midas"></div>
+  <div><label for="brk">Aracı Kurum</label><input id="brk" placeholder="Örn. İş Yatırım"></div>
   <div class="full"><label for="note">Not</label><input id="note" placeholder="İsteğe bağlı"></div>
   <div class="full" id="cashRow" style="display:none"><label for="useCashChk" class="cash-chk-lbl"><input type="checkbox" id="useCashChk"><span id="cashFlagL">Nakitten düş</span></label><div class="mut sm" id="cashNote" style="margin-top:4px"></div></div>
  </div>
@@ -15575,7 +15575,7 @@ function reactHTML() {
   }
   if (P.n1 < 3 && N.n1 < 3) t += ' Örnek sayısı az; haber arşivi büyüdükçe sonuç güvenilirleşir.';
   t +=
-    ' Haberin tam saati Midas’ta “X saat/gün önce” olarak geldiği için ±1 gün sapabilir; sonuçları yön göstergesi olarak oku.';
+    ' Haberin tam saati haber kaynağının yayın saatine göre ±1 gün sapabilir; sonuçları yön göstergesi olarak oku.';
   const list = R.evs
     .slice(0, 6)
     .map(
@@ -15759,11 +15759,7 @@ function ingestKap(table) {
 }
 
 const kapKey = src =>
-  src === 'Midas KAP'
-    ? 'midas'
-    : src === 'Google KAP' || src === 'Bing KAP' || src === 'Yedek Arama'
-      ? 'yedek'
-      : 'tablo';
+  src === 'Bing KAP' || src === 'Yedek Arama' ? 'yedek' : 'kap';
 
 function kapVisible() {
   try {
@@ -16056,57 +16052,33 @@ function symNames(sym) {
   return [...new Set(out.filter(Boolean))];
 }
 
-function midasItems(t) {
-  t = String(t || '');
-  const out = [],
-    now = Date.now();
-  const re = /((?:\d{1,3}|Bir|bir) (?:Dakika|Saat|Gün) Önce)\s*\n+\s*([^\n]{12,400})/g;
-  let m;
-  while ((m = re.exec(t)) && out.length < 100) {
-    const ago = m[1],
-      ti = m[2].trim();
-    const n = /bir/i.test(ago) ? 1 : parseInt(ago, 10) || 0;
-    let ts = now;
-    if (/Dakika/i.test(ago)) ts = now - n * 6e4;
-    else if (/Saat/i.test(ago)) ts = now - n * 36e5;
-    else if (/Gün/i.test(ago)) ts = now - n * 864e5;
-    if (ti.length >= 12) out.push({ ti: ti, ts: ts });
+async function kapFetchForSym(sym, have, now, src) {
+  const nm2 = symNames(sym)[0] || sym;
+  const lts = nm2.toLocaleLowerCase('tr');
+  const ltsym = sym.toLocaleLowerCase('tr');
+  const urls = [];
+  if (src.kap) {
+    urls.push([
+      'KAP Haberleri',
+      'https://news.google.com/rss/search?q=' +
+        encodeURIComponent(sym + ' KAP when:14d') +
+        '&hl=tr&gl=TR&ceid=TR:tr'
+    ]);
   }
-  return out;
-}
-
-async function kapFallback(syms, have, now) {
+  if (src.yedek) {
+    urls.push([
+      'Yedek Arama',
+      'https://www.bing.com/news/search?q=' + encodeURIComponent(sym + ' ' + nm2 + ' KAP') + '&format=RSS'
+    ]);
+  }
   let added = 0;
-  for (const sym of syms) {
-    const nm2 = symNames(sym)[0] || sym,
-      lts = nm2.toLocaleLowerCase('tr'),
-      ltsym = sym.toLocaleLowerCase('tr');
-    const us = [
-      [
-        'Google KAP',
-        'https://news.google.com/rss/search?q=' +
-          encodeURIComponent(nm2 + ' KAP when:30d') +
-          '&hl=tr&gl=TR&ceid=TR:tr'
-      ],
-      [
-        'Bing KAP',
-        'https://www.bing.com/news/search?q=' + encodeURIComponent(nm2 + ' KAP') + '&format=RSS'
-      ]
-    ];
-    let got = false;
-    for (const [sl, u] of us) {
-      if (got) break;
-      let a = null;
-      try {
-        const rt =
-          sl === 'Google KAP'
-            ? gSkip24()
-              ? null
-              : await getText('https://r.jina.ai/' + u, 9000)
-            : await newsFetch(u);
-        a = rt ? rssItems(rt) : null;
-      } catch (e) {}
-      if (a && a.length)
+  let responded = false;
+  for (const [sl, u] of urls) {
+    try {
+      const rt = await newsFetch(u, 9000);
+      const a = rt ? rssItems(rt) : null;
+      if (a && a.length) {
+        responded = true;
         for (const x of a) {
           const t2 = (x.ti || '').toLocaleLowerCase('tr');
           if (!t2.includes(ltsym) && !t2.includes(lts)) continue;
@@ -16123,13 +16095,13 @@ async function kapFallback(syms, have, now) {
             seen: now
           });
           added++;
-          got = true;
-          if (kap.items.filter(z => z.sym === sym).length >= 6) break;
+          if (kap.items.filter(z => z.sym === sym).length >= 8) break;
         }
-    }
-    await new Promise(r => setTimeout(r, 350));
+        if (added > 0) break;
+      }
+    } catch (e) {}
   }
-  return added;
+  return { added, responded };
 }
 
 async function kapDirect(manual = false) {
@@ -16153,116 +16125,40 @@ async function kapDirect(manual = false) {
       if (manual) msg('KAP taraması için elinizde en az bir BIST hissesi olmalı.', 1);
       return;
     }
-    if (!kap.v2) {
-      kap.items = kap.items.filter(x => x.src !== 'Midas KAP');
-      kap.v2 = 1;
-    }
     const src = kapSrc();
-    if (!src.midas && !src.yedek) {
-      msg('KAP için seçili kaynak kalmadı — Ayarlar’dan kaynak seçiniz.', 1);
+    if (!src.kap && !src.yedek) {
+      if (manual) msg('KAP için seçili kaynak kalmadı — yukarıdan kaynak seçiniz.', 1);
       return;
     }
     const stEl = $('kapSt'),
       now = Date.now(),
-      PG = 10,
-      BASE = 'https://www.getmidas.com/kap-haberleri/';
-    const pages = [];
-    let firstTi = '';
-    if (src.midas)
-      for (let p = 1; p <= PG; p += 2) {
-        if (stEl)
-          stEl.textContent =
-            'Midas KAP taranıyor… sayfa ' + p + '/' + PG + ' · ' + syms.length + ' hisse';
-        const grp = [p, p + 1].filter(n => n <= PG);
-        const rs = await Promise.all(
-          grp.map(async n => {
-            try {
-              const a = midasItems(await kGet(BASE + (n > 1 ? '?sayfa=' + n : ''), 14000));
-              return a.length ? { n, a } : null;
-            } catch (e) {
-              return null;
-            }
-          })
-        );
-        for (const r of rs) {
-          if (!r) continue;
-          if (r.n === 1) firstTi = r.a[0].ti;
-          else if (firstTi && r.a[0].ti === firstTi) continue;
-          pages.push(r);
-        }
-        await new Promise(r => setTimeout(r, 400));
-      }
-    const have = new Set(kap.items.map(x => x.id));
+      have = new Set(kap.items.map(x => x.id));
     let added = 0,
-      scanned = 0;
-    const hit = new Set();
-    if (pages.length) {
-      const mt = syms.map(s => ({
-        s,
-        tk: new RegExp('(^|[^A-Za-z0-9ÇĞİıÖŞÜçğöşü])' + s + '(?![A-Za-z0-9ÇĞİıÖŞÜçğöşü])'),
-        ns: symNames(s)
-          .map(kn)
-          .filter(x => x.length >= 3)
-      }));
-      for (const pg of pages)
-        for (const it of pg.a) {
-          scanned++;
-          const tn = ' ' + kn(it.ti) + ' ';
-          for (const q of mt) {
-            if (!eslesmeVar(it.ti, tn, q)) continue;
-            hit.add(q.s);
-            const kid = hid(q.s + '|' + it.ti);
-            if (kap.del[kid] || have.has(kid)) continue;
-            have.add(kid);
-            kap.items.push({
-              id: kid,
-              sym: q.s,
-              title: it.ti,
-              src: 'Midas KAP',
-              url: BASE + (pg.n > 1 ? '?sayfa=' + pg.n : ''),
-              t: it.ts,
-              seen: now
-            });
-            added++;
-          }
-        }
+      okCount = 0;
+    for (let i = 0; i < syms.length; i += 2) {
+      const grp = syms.slice(i, i + 2);
+      if (stEl) {
+        stEl.textContent =
+          'KAP haberleri taranıyor… ' + Math.min(i + grp.length, syms.length) + '/' + syms.length + ' hisse';
+      }
+      const rs = await Promise.all(grp.map(s => kapFetchForSym(s, have, now, src)));
+      for (const r of rs) {
+        added += r.added;
+        if (r.responded) okCount++;
+      }
+      if (i + 2 < syms.length) await new Promise(r => setTimeout(r, 250));
+    }
+    if (okCount > 0 || added > 0) {
       kap.t = Date.now();
       kap.hasCols = true;
       kapPrune();
       kapSave();
       renderKap();
-      const nn = syms.filter(s => !symNames(s).length);
-      if (added)
-        msg(
-          added +
-            ' yeni KAP haberi eklendi ✓ (' +
-            scanned +
-            ' haber tarandı, ' +
-            hit.size +
-            '/' +
-            syms.length +
-            ' hissede eşleşme)'
-        );
-      else if (manual)
-        msg('Taranan ' + scanned + ' haber arasında yeni eşleşme yok');
+      if (added) msg(added + ' yeni KAP haberi eklendi ✓');
+      else if (manual) msg('Yeni KAP haberi bulunamadı — mevcut liste güncel.');
     } else {
-      if (stEl)
-        stEl.textContent = src.midas
-          ? 'Midas’a ulaşılamadı, yedek kaynaklar deneniyor…'
-          : 'Yedek Arama taranıyor…';
-      if (src.yedek) {
-        const a2 = await kapFallback(syms, have, now);
-        if (a2) {
-          kap.t = Date.now();
-          kap.hasCols = true;
-          kapPrune();
-          kapSave();
-          msg(a2 + ' haber eklendi (yedek kaynak) ✓');
-        } else if (manual || !hasFreshCache) {
-          msg('KAP kaynaklarına ulaşılamadı — Tekrar deneyiniz.', 1);
-        }
-      } else if (manual || !hasFreshCache) {
-        msg('Midas’a ulaşılamadı — Tekrar deneyiniz.', 1);
+      if (manual || !hasFreshCache) {
+        msg('KAP kaynaklarına ulaşılamadı — Tekrar deneyiniz.', 1);
       }
       renderKap();
     }
@@ -16330,11 +16226,13 @@ const KSK = 'portfoy_kapsrc';
 function kapSrc() {
   try {
     const raw = JSON.parse(localStorage.getItem(KSK) || '{}');
-    const out = Object.assign({ midas: 1, yedek: 0 }, raw);
+    const out = Object.assign({ kap: 1, yedek: 1 }, raw);
+    delete out.midas;
     delete out.tablo;
+    if (!out.kap && !out.yedek) out.kap = 1;
     return out;
   } catch (e) {
-    return { midas: 1, yedek: 0 };
+    return { kap: 1, yedek: 1 };
   }
 }
 
@@ -16351,14 +16249,14 @@ function kapSrcUI() {
     el = $('kapSrcSeg');
   if (!el) return;
   el.innerHTML = [
-    ['midas', 'Midas'],
+    ['kap', 'KAP Haberleri'],
     ['yedek', 'Yedek Arama']
   ]
     .map(([k, nm]) => `<button class="${o[k] ? 'on' : ''}" data-ksk="${k}">${nm}</button>`)
     .join('');
 }
 
-const SRCADI = { midas: 'Midas KAP', yedek: 'Yedek Arama' };
+const SRCADI = { kap: 'KAP Haberleri', yedek: 'Yedek Arama' };
 
 $('kapSrcSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-ksk]');
@@ -20063,7 +19961,10 @@ document.addEventListener('visibilitychange', () => {
       }, 500);
     }
   } catch (e) {}
-  if (!NEWPIN && !isLocked() && trades.length) setTimeout(autoRefresh, 600);
+  if (!NEWPIN && !isLocked() && trades.length) {
+    setTimeout(autoRefresh, 600);
+    if (!kap.t || Date.now() - kap.t > 10 * 60e3) setTimeout(() => kapDirect(false), 1800);
+  }
 })();
 
 render();

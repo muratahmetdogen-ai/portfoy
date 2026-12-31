@@ -1151,6 +1151,28 @@ test('34. v96 KAP sessiz önbellek / manuel hata bannerı ve heroErr önbellek v
   assert.match(hMixed, /XYZ — canlı kaynak yanıt vermedi · son güncelleme: yok/);
 });
 
+test('35. v98 Midas tamamen kaldırıldı, KAP doğrudan RSS (KAP Haberleri + Yedek Arama) zinciri ve açılışta otomatik çekim', () => {
+  // 1) HTML ve JS içinde Midas kalmadı
+  assert.doesNotMatch(html, /getmidas|midasItems|Midas KAP|placeholder="Midas"/i);
+  assert.doesNotMatch(mainJs, /getmidas|midasItems|Midas KAP|\['midas'/i);
+
+  // 2) kapSrc varsayılan { kap: 1, yedek: 1 } ve Midas/Tablo temizlenir
+  assert.match(mainJs, /Object\.assign\(\{ kap: 1, yedek: 1 \}, raw\)/);
+  assert.match(mainJs, /\['kap', 'KAP Haberleri'\]/);
+  assert.match(mainJs, /\['yedek', 'Yedek Arama'\]/);
+
+  // 3) KAP birincil + yedek doğrudan newsFetch (r.jina.ai yok)
+  const fetchMatch = mainJs.match(/async function kapFetchForSym[\s\S]*?\n\}/);
+  assert.ok(fetchMatch, 'kapFetchForSym bulunamadı');
+  assert.doesNotMatch(fetchMatch[0], /r\.jina\.ai|getmidas/i);
+  assert.match(fetchMatch[0], /news\.google\.com\/rss\/search/);
+  assert.match(fetchMatch[0], /bing\.com\/news\/search/);
+
+  // 4) İlk açılışta otomatik KAP çekimi
+  assert.match(mainJs, /setTimeout\(\(\) => kapDirect\(false\), 1800\)/);
+});
+
+
 
 
 
