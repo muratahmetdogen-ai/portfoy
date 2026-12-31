@@ -352,7 +352,8 @@
       host = document.createElement("div");
       host.id = "pfAdvHost";
       host.className = "pf-adv-host";
-      container.appendChild(host);
+      if (typeof container.prepend === "function") container.prepend(host);
+      else container.insertBefore(host, container.firstChild || null);
     }
 
     const pos = Array.isArray(snap && snap.posRows) ? snap.posRows : [];
@@ -364,7 +365,7 @@
       if (!box) return;
       const rr = computeRealReturns(snap && snap.nominalPct, macro);
       if (rr.insufficient) {
-        box.innerHTML = '<div class="mut sm">Yetersiz veri — reel getiri için portföy maliyeti ve güncel makro referans gerekir.</div>';
+        box.innerHTML = '<div class="mut sm">Yetersiz veri — reel getiri için en az bir açık pozisyon ve güncel makro referans gerekir.</div>';
         return;
       }
       const badge = rr.delayed ? '<span class="pf-adv-tag warn">veri gecikmeli</span>' : "";
@@ -377,7 +378,7 @@
         `<div class="mut sm" style="margin-top:6px">${badge} Otomatik kaynaklar: ${esc(Object.values(rr.sources || {}).join(" · ") || "Önbellek")}</div>`;
     };
 
-    // 2) Risk Kartı (VaR / CVaR / HHI / MRC)
+    // 2) Risk Kartı (VaR / CVaR / HHI / MRC mini-bar)
     const varRes = computeHistoricalVaR(snap && snap.returns, 20);
     const hhiRes = computeHHI(pos.map(r => r.val));
     const mrcRes = computeRiskContributions(buildAssetReturnInputs(pos, snap && snap.hist), 20);
@@ -392,23 +393,37 @@
     if (hhiRes.insufficient) {
       riskRows.push(`<div class="pf-adv-row"><span title="Herfindahl-Hirschman Endeksi: 0-1 arası, yüksek=konsantre">HHI Çeşitlendirme</span><span class="mut sm">Yetersiz veri</span></div>`);
     } else {
-      riskRows.push(`<div class="pf-adv-row"><span title="Σw² (0-1 arası; 1=tek varlık, düşük=çeşitli). Etkin varlık sayısı: ${hhiRes.effectiveN.toFixed(1)}">HHI Çeşitlendirme</span><b>${hhiRes.hhi.toFixed(2).replace(".", ",")} · ${esc(hhiRes.label)}</b></div>`);
+      riskRows.push(`<div class="pf-adv-row"><span title="Σw² (0-1 arası; 1=tek varlık, düşük=çeşitli). Etkin varlık sayısı: ${hhiRes.effectiveN.toFixed(1)}">HHI · Etkin ${hhiRes.effectiveN.toFixed(1).replace(".", ",")}</span><b>${hhiRes.hhi.toFixed(2).replace(".", ",")} · ${esc(hhiRes.label)}</b></div>`);
     }
+    let mrcHtml = "";
     if (!mrcRes.insufficient && mrcRes.items.length) {
-      const top3 = mrcRes.items.slice(0, 3).map(x => `${esc(x.sym)} %${x.contribPct.toFixed(0)}`).join(" · ");
-      riskRows.push(`<div class="pf-adv-row"><span title="Kovaryans matrisine göre portföy riskine marjinal katkı (toplam ≈ %100)">Risk Katkısı (İlk 3)</span><b>${top3}</b></div>`);
+      const topItems = mrcRes.items.slice(0, 4);
+      mrcHtml = `<div class="pf-mrc-list" aria-label="Bileşen risk katkısı">
+        <div class="mut sm" style="margin-bottom:4px" title="Kovaryans matrisine göre portföy riskine marjinal katkı (toplam ≈ %100)">Bileşen Risk Katkısı</div>
+        ${topItems
+          .map(x => {
+            const pctVal = Math.max(0, Math.min(100, x.contribPct));
+            return `<div class="pf-mrc-item" aria-label="${esc(x.sym)} risk katkısı yüzde ${pctVal.toFixed(0)}">
+              <span class="pf-mrc-sym">${esc(x.sym)}</span>
+              <span class="pf-mrc-bar"><i class="pf-mrc-fill" style="width:${pctVal.toFixed(1)}%"></i></span>
+              <b class="pf-mrc-val">%${pctVal.toFixed(0)}</b>
+            </div>`;
+          })
+          .join("")}
+      </div>`;
     } else {
-      riskRows.push(`<div class="pf-adv-row"><span title="En az 20 ortak gün geçmişi olan varlıklardan hesaplanır">Risk Katkısı</span><span class="mut sm">Yetersiz veri</span></div>`);
+      riskRows.push(`<div class="pf-adv-row"><span title="En az 20 ortak gün geçmişi olan varlıklardan hesaplanır">Risk Katkısı</span><span class="mut sm">Yetersiz veri (&lt;20 gün)</span></div>`);
     }
 
     host.innerHTML = [
+      `<h3 class="pf-adv-sec-title">Özet</h3>`,
       `<div class="card pf-adv-card" id="pfAdvRealCard">
-        <div class="row"><b>📈 Reel Getiri</b><button type="button" class="s pf-adv-mini-btn" id="pfAdvPrintBtn">A4 PDF</button></div>
+        <div class="row"><b>📈 Reel Getiri</b><button type="button" class="s pf-adv-mini-btn" id="pfAdvPrintBtn" aria-label="A4 PDF olarak yazdır">A4 PDF</button></div>
         <div id="pfAdvRealBody" style="margin-top:6px"></div>
       </div>`,
       `<div class="card pf-adv-card" id="pfAdvRiskCard">
         <div class="row"><b>🛡️ Risk</b><span class="mut sm">VaR · CVaR · HHI · Katkı</span></div>
-        <div style="margin-top:6px">${riskRows.join("")}</div>
+        <div style="margin-top:6px">${riskRows.join("")}${mrcHtml}</div>
       </div>`
     ].join("");
 

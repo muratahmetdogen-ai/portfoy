@@ -713,6 +713,80 @@ test('24. v90 kaldırma doğrulaması: Rebalancing, Senaryo/Temettü ve Planlama
   assert.equal(typeof adv.computeHHI, 'function');
 });
 
+test('25. aiAskGemini(): 503/429 geçici hatada retry + yedek modele geçiş ve net Türkçe yoğunluk mesajı', async () => {
+  const aiDefMatch = mainJs.match(/const AI_FALLBACK_MODELS = \[[^\]]+\];/);
+  assert.ok(aiDefMatch);
+  const fnSrc = extractFn(mainJs, 'aiAskGemini');
+  const buildRunner = (fetchMock) => {
+    const code = `
+      ${aiDefMatch[0]}
+      const aiSetCfg = () => {};
+      async ${fnSrc}
+      globalThis.__run = aiAskGemini;
+    `;
+    const ctx = vm.createContext({
+      fetch: fetchMock,
+      AbortController: globalThis.AbortController,
+      setTimeout,
+      clearTimeout,
+      encodeURIComponent,
+      JSON, Set, Array, Error, Promise
+    });
+    vm.runInContext(code, ctx);
+    return ctx.__run;
+  };
+
+  // Senaryo 1: ilk model 2 kez 503 verir, yedek model 200 döner
+  const calls = [];
+  const runOk = buildRunner(async (url) => {
+    calls.push(url);
+    if (calls.length <= 2) return { ok: false, status: 503 };
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Yedek model yanıtı' }] } }] }) };
+  });
+  const txt = await runOk({ test: 1 }, { key: 'k', model: 'gemini-flash-latest' }, 0);
+  assert.equal(txt, 'Yedek model yanıtı');
+  assert.equal(calls.length, 3);
+  assert.match(calls[0], /gemini-flash-latest/);
+  assert.match(calls[1], /gemini-flash-latest/);
+  assert.match(calls[2], /gemini-flash-lite-latest/);
+
+  // Senaryo 2: tüm modeller 503 döner -> ham 503 kodu yerine kullanıcı dostu Türkçe mesaj
+  const runFail = buildRunner(async () => ({ ok: false, status: 503 }));
+  await assert.rejects(
+    () => runFail({ test: 1 }, { key: 'k', model: 'gemini-flash-latest' }, 0),
+    /Gemini sunucuları geçici olarak yoğun, lütfen birkaç dakika sonra tekrar deneyin\./
+  );
+});
+
+test('26. v91 Analiz Özet başlığı, üst yerleşim, Risk Katkısı mini-bar ve yetersiz veri durumu', () => {
+  const advSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-advanced.js'), 'utf8');
+  assert.match(advSrc, /container\.prepend\(host\)/);
+  assert.match(advSrc, /<h3 class="pf-adv-sec-title">Özet<\/h3>/);
+  assert.match(advSrc, /class="pf-mrc-list"/);
+  assert.match(advSrc, /Yetersiz veri \(&lt;20 gün\)/);
+  assert.match(advSrc, /aria-label="A4 PDF olarak yazdır"/);
+});
+
+test('27. v91 Faz 4 UX: 2 adımlı onboarding (Al/Sat + tekrar göster), 44px hedefler, boş durumlar ve reduced-motion', () => {
+  const gSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-guard.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(rootDir, 'css/portfoy-ux.css'), 'utf8');
+
+  assert.match(gSrc, /<em>Al\/Sat<\/em>/);
+  assert.match(gSrc, /min-height:44px;min-width:44px/);
+  assert.match(gSrc, /function showOnboarding\(\)/);
+  assert.match(html, /id="pfReopenOnboardBtn"/);
+
+  // 44px dokunma hedefleri ve reduced-motion
+  assert.match(cssSrc, /\.pf-mkt-refresh[\s\S]*min-width:\s*44px[\s\S]*min-height:\s*44px/);
+  assert.match(cssSrc, /\.pf-adv-mini-btn[\s\S]*min-height:\s*44px/);
+  assert.match(cssSrc, /prefers-reduced-motion:\s*reduce/);
+
+  // Yönlendirici boş durum metinleri
+  assert.match(mainJs, /Al\/Sat sekmesinden ilk işlemini ekleyebilirsin/);
+  assert.match(mainJs, /Harita için Al\/Sat sekmesinden en az bir pozisyon ekle/);
+});
+
+
 
 
 

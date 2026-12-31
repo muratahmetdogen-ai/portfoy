@@ -224,10 +224,10 @@
 }
 .pf-mkt-refresh {
   flex: none;
-  width: 38px !important;
-  height: 38px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 44px !important;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 !important;
   margin: 0;
   display: inline-flex;
@@ -256,30 +256,54 @@
   to { transform: rotate(360deg); }
 }
 
-/* v89: P1 Karar Destek Kartları (Reel Getiri, Risk, Rebalancing, Senaryo) */
-.pf-adv-host { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.pf-adv-card { margin: 0; }
+/* v91: Faz 4 Modern UX (Analiz Özet, 44px hedefler, Risk Katkısı mini-bar, mikro geçişler) */
+.pf-adv-host { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+.pf-adv-sec-title { margin: 2px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: 0.01em; opacity: 0.92; }
+.pf-adv-card { margin: 0; font-variant-numeric: tabular-nums; transition: transform 140ms ease, border-color 140ms ease; }
 .pf-adv-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--bd, rgba(148, 163, 184, 0.14));
   font-size: 13px;
 }
 .pf-adv-row:last-child { border-bottom: 0; }
 .pf-adv-row span[title] { text-decoration: underline dotted rgba(148, 163, 184, 0.55); cursor: help; }
-.pf-adv-mini-btn { min-height: 30px !important; padding: 3px 10px !important; font-size: 11.5px !important; width: auto !important; }
+.pf-adv-mini-btn { min-height: 44px !important; min-width: 44px; padding: 6px 12px !important; font-size: 12px !important; width: auto !important; }
 .pf-adv-tag {
   display: inline-block;
   font-size: 10.5px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 6px;
   margin-right: 4px;
 }
 .pf-adv-tag.warn { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
+
+.pf-mrc-list { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--bd, rgba(148, 163, 184, 0.14)); }
+.pf-mrc-item {
+  display: grid;
+  grid-template-columns: 64px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12.5px;
+}
+.pf-mrc-sym { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mrc-bar { height: 7px; border-radius: 99px; background: rgba(148, 163, 184, 0.22); overflow: hidden; display: block; }
+.pf-mrc-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #6366f1); }
+.pf-mrc-val { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+button { transition: transform 110ms ease, opacity 120ms ease; }
+button:active:not(:disabled) { transform: scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-adv-card, button, .pf-mkt-refresh.is-spinning { transition: none !important; animation: none !important; }
+  button:active:not(:disabled) { transform: none !important; }
+}
+
 
 
 
