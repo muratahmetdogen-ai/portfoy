@@ -1043,11 +1043,15 @@ test('33. v96 Google Drive Android OAuth Client ID, SocialLogin lazy init/login/
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
   const wf = fs.readFileSync(path.join(rootDir, '.github/workflows/build-apk.yml'), 'utf8');
 
-  // 1) Paket ve Android workflow doğrulaması
+  // 1) Paket ve Android workflow doğrulaması (Web OAuth Client ID — 28444 koruması)
+  const WEB_CLIENT_ID = '129294410434-lq4236bpo0540u2vcrt7viagm4ac95ni.apps.googleusercontent.com';
+  const ANDROID_CLIENT_ID = '129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0.apps.googleusercontent.com';
   assert.ok(pkg.dependencies['@capgo/capacitor-social-login'], 'capacitor-social-login bağımlılığı olmalı');
   assert.match(wf, /ModifiedMainActivityForSocialLoginPlugin/);
   assert.match(wf, /handleGoogleLoginIntent/);
-  assert.match(wf, /129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0\.apps\.googleusercontent\.com/);
+  assert.ok(wf.includes(WEB_CLIENT_ID), 'build-apk.yml default_web_client_id Web Client ID olmalı');
+  assert.ok(!driveSrc.includes(ANDROID_CLIENT_ID), 'Android Client ID webClientId olarak kullanılmamalı');
+  assert.doesNotMatch(driveSrc, /GOCSPX-|client_secret/i);
 
   // 2) SocialLogin lazy initialize + login + logout mock testi
   const store = new Map();
@@ -1081,16 +1085,17 @@ test('33. v96 Google Drive Android OAuth Client ID, SocialLogin lazy init/login/
   vm.runInContext(driveSrc, ctx);
   const drv = win.PortfoyDrive;
 
-  // Açılışta 0 çağrı ve varsayılan Client ID yüklü
-  assert.equal(drv.getClientId(), '129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0.apps.googleusercontent.com');
+  // Açılışta 0 çağrı ve varsayılan Web Client ID yüklü
+  assert.equal(drv.getClientId(), WEB_CLIENT_ID);
+  assert.notEqual(drv.getClientId(), ANDROID_CLIENT_ID);
   assert.equal(initCalls, 0);
   assert.equal(loginCalls, 0);
 
-  // Bağlan -> lazy initialize + drive.appdata scope
+  // Bağlan -> lazy initialize + Web Client ID + drive.appdata scope
   const meta = await drv.connect();
   assert.equal(initCalls, 1);
   assert.equal(loginCalls, 1);
-  assert.equal(capturedInit.google.webClientId, drv.getClientId());
+  assert.equal(capturedInit.google.webClientId, WEB_CLIENT_ID);
   assert.deepEqual(Array.from(capturedLogin.options.scopes), ['https://www.googleapis.com/auth/drive.appdata']);
   assert.equal(meta.connected, true);
   assert.equal(meta.email, 'user@gmail.com');

@@ -13,7 +13,7 @@
   const META_KEY = "portfoy_drive_meta";
 
   const DEFAULT_GOOGLE_DRIVE_CLIENT_ID =
-    "129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0.apps.googleusercontent.com";
+    "129294410434-lq4236bpo0540u2vcrt7viagm4ac95ni.apps.googleusercontent.com";
   let GOOGLE_DRIVE_CLIENT_ID =
     (typeof global.GOOGLE_DRIVE_CLIENT_ID === "string" && global.GOOGLE_DRIVE_CLIENT_ID) ||
     DEFAULT_GOOGLE_DRIVE_CLIENT_ID;

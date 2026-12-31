@@ -103,7 +103,7 @@ jobs:
           }
           JAVA
           STR=android/app/src/main/res/values/strings.xml
-          grep -q default_web_client_id "$STR" || sed -i 's#</resources>#    <string name="default_web_client_id">129294410434-u519c07fjr8o028glakdo8o5oeoqf8q0.apps.googleusercontent.com</string>\n</resources>#' "$STR"
+          grep -q default_web_client_id "$STR" || sed -i 's#</resources>#    <string name="default_web_client_id">129294410434-lq4236bpo0540u2vcrt7viagm4ac95ni.apps.googleusercontent.com</string>\n</resources>#' "$STR"
           grep -n default_web_client_id "$STR"
 
       - name: Biyometrik iznini ekle
