@@ -280,37 +280,6 @@
   margin-right: 4px;
 }
 .pf-adv-tag.warn { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
-.pf-rebal-inputs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-}
-.pf-rebal-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  opacity: 0.9;
-}
-.pf-rebal-cell input { padding: 6px 8px; font-size: 12.5px; margin: 0; }
-.pf-adv-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
-.pf-adv-tbl th, .pf-adv-tbl td {
-  padding: 5px 4px;
-  border-bottom: 1px solid var(--bd, rgba(148, 163, 184, 0.14));
-  text-align: right;
-  white-space: nowrap;
-}
-.pf-adv-tbl th:first-child, .pf-adv-tbl td:first-child { text-align: left; }
-.pf-shock-grid { display: flex; flex-direction: column; gap: 6px; }
-.pf-shock-row {
-  display: grid;
-  grid-template-columns: 64px 1fr 48px;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-}
-.pf-shock-row input[type="range"] { width: 100%; margin: 0; accent-color: #38bdf8; }
-.pf-shock-row b { text-align: right; font-size: 12px; }
+
 
 

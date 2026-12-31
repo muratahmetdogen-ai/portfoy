@@ -688,52 +688,31 @@ test('23. P1 Bileşen Risk Katkısı (MRC): toplamı ≈ %100 ve yetersiz veri k
   assert.equal(adv.computeRiskContributions([{ sym: 'X', weight: 1, returns: [0.01, 0.02] }], 20).insufficient, true);
 });
 
-test('24. P1 Hedef Dağılım & Rebalancing: yeni nakitle satışsız öneri + satış gerektiren fark ayrımı', () => {
+test('24. v90 kaldırma doğrulaması: Rebalancing, Senaryo/Temettü ve Planlama KAP Temettü Bildirimleri yok, Reel Getiri & Risk korunuyor', () => {
   const { adv } = loadAdvanced();
-  // Mevcut: Hisse TR 80.000, Altın 20.000 (Toplam 100.000). Hedef: %50 TR, %50 Altın.
-  // Satışlı fark: TR -30.000 (sat), Altın +30.000 (al).
-  // Yeni nakit 20.000 (satışsız): gelecek toplam 120.000 -> TR hedef 60.000 (fazla, 0 al), Altın hedef 60.000 (40.000 eksik) -> tüm 20.000 Altın'a gider!
-  const reb = adv.computeRebalancing(
-    { 'Hisse TR': 80000, 'Altın': 20000 },
-    { 'Hisse TR': 50, 'Altın': 50 },
-    20000
-  );
-  assert.equal(reb.insufficient, false);
-  const tr = reb.rows.find(r => r.cat === 'Hisse TR');
-  const au = reb.rows.find(r => r.cat === 'Altın');
-  assert.ok(Math.abs(tr.tradeDiffTL - (-30000)) < 1e-6);
-  assert.ok(Math.abs(au.tradeDiffTL - 30000) < 1e-6);
-  assert.equal(tr.newCashBuyTL, 0);
-  assert.ok(Math.abs(au.newCashBuyTL - 20000) < 1e-6);
-  assert.match(reb.note, /vergi ve komisyon/i);
-  assert.equal(adv.computeRebalancing({}, { 'Hisse TR': 100 }, 0).insufficient, true);
+  const advSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-advanced.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(rootDir, 'css/portfoy-ux.css'), 'utf8');
+
+  // Rebalancing ve Senaryo/Temettü kaldırıldı
+  assert.equal(adv.computeRebalancing, undefined);
+  assert.equal(adv.loadTargetAlloc, undefined);
+  assert.equal(adv.saveTargetAlloc, undefined);
+  assert.equal(adv.computeDividendProjection, undefined);
+  assert.equal(adv.simulateMacroShock, undefined);
+  assert.doesNotMatch(advSrc, /portfoy_target_alloc|pfAdvRebalCard|pfAdvScenCard|pfShockOut/);
+  assert.doesNotMatch(cssSrc, /pf-rebal-|pf-shock-/);
+
+  // Planlama KAP Temettü Bildirimleri kaldırıldı; ana KAP sekmesi (#t-kap) korundu
+  assert.doesNotMatch(mainJs, /dvIsKapDiv|divKapAll|KAP Temettü Bildirimleri|dvKapTog|data-dvkid/);
+  assert.match(html, /id="t-kap"/);
+
+  // Korunanlar: Reel Getiri & Risk
+  assert.equal(typeof adv.computeRealReturns, 'function');
+  assert.equal(typeof adv.computeHistoricalVaR, 'function');
+  assert.equal(typeof adv.computeRiskContributions, 'function');
+  assert.equal(typeof adv.computeHHI, 'function');
 });
 
-test('25. P1 Temettü Projeksiyonu ve Makro Şok Simülatörü', () => {
-  const { adv } = loadAdvanced();
-  const div = adv.computeDividendProjection([
-    { side: 'div', sym: 'TUPRS', cur: 'TRY', qty: 1, price: 6000, date: '2026-04-15' },
-    { side: 'div', sym: 'AAPL', cur: 'USD', qty: 1, price: 100, date: '2026-08-15' }
-  ], { USD: 40 }, '2026-12-31');
-  assert.equal(div.insufficient, false);
-  assert.equal(div.annual, 10000);
-  assert.equal(div.quarterly, 2500);
-  assert.ok(Math.abs(div.monthly - 10000 / 12) < 1e-6);
-  assert.equal(adv.computeDividendProjection([], {}, '2026-12-31').insufficient, true);
-
-  // Makro şok: BIST -20%, USD +20%, Altın -15%, Faiz 0%
-  const sh = adv.simulateMacroShock([
-    { sym: 'THYAO', cat: 'Hisse TR', cur: 'TRY', val: 100000 },
-    { sym: 'AAPL', cat: 'Hisse ABD/Avrupa', cur: 'USD', val: 50000 },
-    { sym: 'GRAM', cat: 'Altın', cur: 'TRY', val: 40000 }
-  ], { bistPct: -20, usdPct: 20, goldPct: -15, ratePct: 0 });
-  // Beklenen: 80.000 + 60.000 + 34.000 = 174.000 (fark -16.000)
-  assert.equal(sh.insufficient, false);
-  assert.equal(sh.baseTotal, 190000);
-  assert.equal(sh.shockedTotal, 174000);
-  assert.equal(sh.diffTL, -16000);
-  assert.equal(adv.simulateMacroShock([], { bistPct: -20 }).insufficient, true);
-});
 
 
 

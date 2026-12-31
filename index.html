@@ -13728,7 +13728,6 @@ function renderStats(all) {
 /* ===== Phase 3 · Dividend Calendar (Temettü Takvimi) ===== */
 let divChartMode = 'm',
   divShowAllHist = false,
-  divKapAll = false,
   divYBusy = false,
   divYNote = '';
 const DIVY = {};
@@ -13759,14 +13758,6 @@ const dvCompact = v => {
   if (a >= 1e6) return (v / 1e6).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + 'M';
   if (a >= 1e3) return (v / 1e3).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + 'B';
   return v.toLocaleString('tr-TR', { maximumFractionDigits: a >= 100 ? 0 : 1 });
-};
-const dvIsKapDiv = x => {
-  if (!x) return false;
-  if (String(x.cat || '').toLocaleLowerCase('tr') === 'temettü') return true;
-  try {
-    if (typeof kapCatOf === 'function' && kapCatOf(x) === 'tem') return true;
-  } catch (e) {}
-  return /temett[üu]|k[âa]r\s*pay/i.test(String(x.title || ''));
 };
 
 function dvSvgChart(bars, mode) {
@@ -14147,23 +14138,6 @@ function renderDiv() {
       .sort()
       .map(k => calMap[k]);
 
-    // KAP dividend disclosures
-    let kapAllDiv = [];
-    try {
-      const srcO = typeof kapSrc === 'function' ? kapSrc() : {};
-      const items = (typeof kap !== 'undefined' && kap && Array.isArray(kap.items) && kap.items) || [];
-      kapAllDiv = items
-        .filter(x => {
-          try {
-            if (typeof kapKey === 'function' && srcO[kapKey(x.src)] === 0) return false;
-          } catch (e) {}
-          return dvIsKapDiv(x);
-        })
-        .sort((a, b) => (b.t || b.seen || 0) - (a.t || a.seen || 0));
-    } catch (e) {}
-    const kapHeldDiv = kapAllDiv.filter(x => heldSet.has(x.sym));
-    const kapShow = divKapAll ? kapAllDiv : kapHeldDiv;
-
     // Build HTML
     const nofxNote = nofx.size
       ? `<div class="dv-note">⚠ ${esc([...nofx].join(', '))} kuru bulunamadığı için bu para birimindeki tutarlar toplama dahil edilmedi.</div>`
@@ -14331,38 +14305,6 @@ function renderDiv() {
         }
       </div>`;
 
-    const kapCard = `
-      <div class="card">
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          <b>KAP Temettü Bildirimleri</b>
-          ${
-            kapAllDiv.length > kapHeldDiv.length
-              ? `<button class="dv-btn" id="dvKapTog">${divKapAll ? `Sadece eldekiler (${kapHeldDiv.length})` : `Tümü (${kapAllDiv.length})`}</button>`
-              : `<span class="mut sm">${kapShow.length} bildirim</span>`
-          }
-        </div>
-        <div class="mut sm" style="margin-top:2px">${divKapAll ? 'Kayıtlı tüm temettü / kâr payı KAP bildirimleri (son 14 gün).' : 'Elde tutulan hisselerin temettü / kâr payı KAP bildirimleri.'}</div>
-        ${
-          kapShow.length
-            ? `<div style="margin-top:6px">${kapShow
-                .slice(0, 20)
-                .map(x => {
-                  const rd = typeof kap !== 'undefined' && kap.read && kap.read[x.id];
-                  const safeUrl = /^https?:\/\//i.test(String(x.url || ''));
-                  return `<div class="dv-kap-it${rd ? ' rd' : ''}" data-dvkid="${esc(x.id)}" role="button" tabindex="0">
-                    <div class="row">
-                      <span style="display:flex;align-items:center;gap:6px"><b>${esc(x.sym)}</b>${heldSet.has(x.sym) ? '<span class="dv-pill held">elde</span>' : ''}</span>
-                      <span class="mut sm">${x.t ? esc(dshort(x.t)) : ''}</span>
-                    </div>
-                    <div class="sm">${esc(x.title || '')}</div>
-                    ${x.src || safeUrl ? `<div class="mut sm">${esc(x.src || '')}${safeUrl ? ' ↗' : ''}</div>` : ''}
-                  </div>`;
-                })
-                .join('')}</div>`
-            : `<div class="empty sm" style="padding:14px 4px">${kapAllDiv.length ? 'Elde tutulan hisseler için son 14 günde temettü KAP bildirimi yok.' : 'Önbellekte temettü / kâr payı KAP bildirimi bulunamadı.'}<div style="margin-top:8px"><button class="dv-btn" id="dvGoKap">KAP Sekmesine Git</button></div></div>`
-        }
-      </div>`;
-
     el.innerHTML = `
       <div class="dv-head">
         <div>
@@ -14377,7 +14319,6 @@ function renderDiv() {
       ${symCard}
       ${calCard}
       ${histCard}
-      ${kapCard}
     `;
   } catch (e) {
     el.innerHTML = `<div class="card empty">Temettü görünümü yüklenemedi.</div>`;
@@ -14396,52 +14337,10 @@ $('dvv').addEventListener('click', e => {
     renderDiv();
     return;
   }
-  if (e.target.closest && e.target.closest('#dvKapTog')) {
-    divKapAll = !divKapAll;
-    renderDiv();
-    return;
-  }
   if (e.target.closest && e.target.closest('#dvYBtn')) {
     dvLoadYahoo();
     return;
   }
-  if (e.target.closest && e.target.closest('#dvGoKap')) {
-    go('kap');
-    try {
-      kapOpen();
-    } catch (err) {}
-    return;
-  }
-  const kc = e.target.closest && e.target.closest('[data-dvkid]');
-  if (kc) {
-    const id = kc.dataset.dvkid;
-    const it = typeof kap !== 'undefined' && kap && Array.isArray(kap.items)
-      ? kap.items.find(x => x.id === id)
-      : null;
-    if (!it) return;
-    try {
-      kap.read[it.id] = Date.now();
-      kapSave();
-    } catch (err) {}
-    renderDiv();
-    const u = safeUrl(it.url);
-    if (u) {
-      window.open(u, '_blank', 'noopener');
-    } else {
-      go('kap');
-      try {
-        kapOpen();
-      } catch (err) {}
-    }
-  }
-});
-
-$('dvv').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const kc = e.target.closest && e.target.closest('[data-dvkid]');
-  if (!kc) return;
-  e.preventDefault();
-  kc.click();
 });
 
 const AN_GROUPS = {

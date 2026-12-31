@@ -1,39 +1,15 @@
-/* Portföyüm P1 Karar Destek Motoru (v89)
+/* Portföyüm P1 Karar Destek Motoru (v90)
  * - Otomatik Reel Getiri (TÜFE / USD / Altın, önbellekli)
  * - Tarihsel VaR (%95 / %99) ve CVaR (Expected Shortfall)
  * - Bileşen Risk Katkısı (Marginal Risk Contribution)
  * - HHI Çeşitlendirme Skoru
- * - Hedef Dağılım & Rebalancing (Yeni nakitle satışsız + Satış gerektiren ayrı)
- * - Temettü Nakit Akışı Projeksiyonu
- * - Makro Şok Simülatörü
  * Mevcut localStorage / IndexedDB / PIN anahtarlarına dokunmaz.
  */
 (function (global) {
   "use strict";
 
   const MACRO_CACHE_KEY = "portfoy_macro_cache";
-  const TARGET_ALLOC_KEY = "portfoy_target_alloc";
   const MACRO_TTL_MS = 12 * 60 * 60 * 1000; // 12 saat
-
-  const CATEGORIES = [
-    "Hisse TR",
-    "Hisse ABD/Avrupa",
-    "Altın",
-    "Döviz",
-    "Kripto",
-    "Fon",
-    "Nakit"
-  ];
-
-  const DEFAULT_TARGETS = {
-    "Hisse TR": 40,
-    "Hisse ABD/Avrupa": 25,
-    "Altın": 15,
-    "Döviz": 5,
-    "Kripto": 5,
-    "Fon": 5,
-    "Nakit": 5
-  };
 
   function safeLSGet(key) {
     try {
@@ -62,11 +38,6 @@
     if (!Number.isFinite(v)) return "Yetersiz veri";
     const d = digits == null ? 2 : digits;
     return (v >= 0 ? "+" : "") + v.toFixed(d).replace(".", ",") + "%";
-  }
-
-  function fmtTL(v) {
-    if (!Number.isFinite(v)) return "—";
-    return Math.round(v).toLocaleString("tr-TR") + " ₺";
   }
 
   // ---------- 1. Otomatik Reel Getiri Motoru ----------
@@ -102,7 +73,6 @@
 
   function parseTcmbTufeHtml(htmlText) {
     if (!htmlText || typeof htmlText !== "string") return null;
-    // TCMB TÜFE tablosu satırları: <td>MM-YYYY</td><td>Yıllık %</td><td>Aylık %</td>
     const m = htmlText.match(/<tr[^>]*>\s*<td[^>]*>\s*(\d{2}-\d{4})\s*<\/td>\s*<td[^>]*>\s*([0-9]+[.,][0-9]+)\s*<\/td>/i);
     if (!m) return null;
     const val = Number(m[2].replace(",", "."));
@@ -293,7 +263,6 @@
     const means = series.map(arr => arr.reduce((s, x) => s + x, 0) / n);
     const m = valid.length;
 
-    // Kovaryans matrisi (örneklem n-1)
     const cov = Array.from({ length: m }, () => new Array(m).fill(0));
     const denom = Math.max(1, n - 1);
     for (let i = 0; i < m; i++) {
@@ -308,7 +277,6 @@
       }
     }
 
-    // Sigma * w
     const sw = new Array(m).fill(0);
     for (let i = 0; i < m; i++) {
       let s = 0;
@@ -361,201 +329,7 @@
     return { insufficient: false, hhi, effectiveN, count: pos.length, label };
   }
 
-  // ---------- 5. Hedef Dağılım & Rebalancing ----------
-  function categorizeAsset(row) {
-    if (!row) return "Hisse TR";
-    const m = String(row.m || row.mkt || "").trim();
-    if (m === "BIST") return "Hisse TR";
-    if (m === "ABD" || m === "Avrupa") return "Hisse ABD/Avrupa";
-    if (m === "Altın") return "Altın";
-    if (m === "Döviz") return "Döviz";
-    if (m === "Kripto") return "Kripto";
-    if (m === "Fon") return "Fon";
-    if (m === "Nakit") return "Nakit";
-    return "Hisse TR";
-  }
-
-  function loadTargetAlloc() {
-    const saved = safeLSGet(TARGET_ALLOC_KEY);
-    if (!saved || typeof saved !== "object") return { ...DEFAULT_TARGETS };
-    const out = {};
-    for (const c of CATEGORIES) out[c] = Number.isFinite(Number(saved[c])) ? Number(saved[c]) : 0;
-    return out;
-  }
-
-  function saveTargetAlloc(targets) {
-    const clean = {};
-    for (const c of CATEGORIES) clean[c] = Math.max(0, Number(targets[c]) || 0);
-    safeLSSet(TARGET_ALLOC_KEY, clean);
-    return clean;
-  }
-
-  function computeRebalancing(categoryValues, targetPcts, newCash) {
-    const cats = CATEGORIES.slice();
-    const curMap = {};
-    let total = 0;
-    for (const c of cats) {
-      const v = Math.max(0, Number((categoryValues && categoryValues[c]) || 0));
-      curMap[c] = v;
-      total += v;
-    }
-    const targetSum = cats.reduce((s, c) => s + Math.max(0, Number((targetPcts && targetPcts[c]) || 0)), 0);
-    if (!(total > 0) || !(targetSum > 0)) {
-      return { insufficient: true, total, targetSum, rows: [], newCash: Math.max(0, Number(newCash) || 0) };
-    }
-
-    const cash = Math.max(0, Number(newCash) || 0);
-    const futureTotal = total + cash;
-
-    // Satışsız yeni nakit dağıtımı: sadece hedef altında kalan (deficit > 0) kategorilere orantılı dağıt
-    const deficits = {};
-    let deficitSum = 0;
-    for (const c of cats) {
-      const tw = Math.max(0, Number(targetPcts[c]) || 0) / targetSum;
-      const d = Math.max(0, tw * futureTotal - curMap[c]);
-      deficits[c] = d;
-      deficitSum += d;
-    }
-
-    const rows = cats
-      .map(c => {
-        const twPct = (Math.max(0, Number(targetPcts[c]) || 0) / targetSum) * 100;
-        const curVal = curMap[c];
-        const curPct = (curVal / total) * 100;
-        const targetVal = (twPct / 100) * total;
-        const tradeDiffTL = targetVal - curVal; // >0 al, <0 sat (tam dengeleme)
-        const newCashBuyTL =
-          cash > 0 && deficitSum > 0 ? cash * (deficits[c] / deficitSum) : 0;
-        return {
-          cat: c,
-          curVal,
-          curPct,
-          targetPct: twPct,
-          diffPct: twPct - curPct,
-          tradeDiffTL,
-          newCashBuyTL
-        };
-      })
-      .filter(r => r.curVal > 0 || r.targetPct > 0);
-
-    return {
-      insufficient: false,
-      total,
-      targetSum,
-      newCash: cash,
-      rows,
-      note: "Vergi ve komisyon dahil değildir."
-    };
-  }
-
-  // ---------- 6. Temettü Nakit Akışı Projeksiyonu ----------
-  function computeDividendProjection(trades, fxMap, refDateISO) {
-    const divs = (Array.isArray(trades) ? trades : []).filter(
-      t => t && t.side === "div" && Number(t.price) > 0 && t.date
-    );
-    if (!divs.length) {
-      return { insufficient: true, annual: 0, quarterly: 0, monthly: 0, count: 0, bySymbol: [] };
-    }
-    const fxOf = cur => {
-      if (!cur || cur === "TRY") return 1;
-      if (fxMap && Number(fxMap[cur]) > 0) return Number(fxMap[cur]);
-      return 1;
-    };
-    const refMs = refDateISO ? new Date(refDateISO + "T00:00:00Z").getTime() : Date.now();
-    const oneYearMs = 365 * 86400000;
-    const recent = divs.filter(t => {
-      const ms = new Date(t.date + "T00:00:00Z").getTime();
-      return Number.isFinite(ms) && ms <= refMs && refMs - ms <= oneYearMs;
-    });
-
-    const used = recent.length ? recent : divs;
-    const bySym = {};
-    let sumTL = 0;
-    let minMs = Infinity;
-    let maxMs = -Infinity;
-    for (const t of used) {
-      const amt = Number(t.price) * (Number(t.qty) || 1) * fxOf(t.cur);
-      sumTL += amt;
-      bySym[t.sym] = (bySym[t.sym] || 0) + amt;
-      const ms = new Date(t.date + "T00:00:00Z").getTime();
-      if (ms < minMs) minMs = ms;
-      if (ms > maxMs) maxMs = ms;
-    }
-
-    // Son 12 ay içindeyse doğrudan yıllık toplam; değilse yıllandırılmış ortalama
-    let annual = sumTL;
-    if (!recent.length && maxMs > minMs) {
-      const years = Math.max(1, (maxMs - minMs) / oneYearMs);
-      annual = sumTL / years;
-    }
-
-    const bySymbol = Object.entries(bySym)
-      .map(([sym, totalTL]) => ({ sym, totalTL }))
-      .sort((a, b) => b.totalTL - a.totalTL);
-
-    return {
-      insufficient: false,
-      count: used.length,
-      usedRecent12m: recent.length > 0,
-      annual,
-      quarterly: annual / 4,
-      monthly: annual / 12,
-      bySymbol
-    };
-  }
-
-  // ---------- 7. Makro Şok Simülatörü ----------
-  function simulateMacroShock(positions, shocks) {
-    const list = (Array.isArray(positions) ? positions : []).filter(p => p && Number(p.val) > 0);
-    if (!list.length) {
-      return { insufficient: true, baseTotal: 0, shockedTotal: 0, diffTL: 0, diffPct: 0, byCat: {} };
-    }
-    const s = {
-      bistPct: Number((shocks && shocks.bistPct) || 0),
-      usdPct: Number((shocks && shocks.usdPct) || 0),
-      goldPct: Number((shocks && shocks.goldPct) || 0),
-      ratePct: Number((shocks && shocks.ratePct) || 0)
-    };
-
-    let baseTotal = 0;
-    let shockedTotal = 0;
-    const byCat = {};
-
-    for (const p of list) {
-      const val = Number(p.val);
-      const cat = p.cat || categorizeAsset(p);
-      const cur = p.cur || "TRY";
-      let pctDelta = 0;
-      if (cat === "Hisse TR") {
-        // BIST doğrudan + faiz artışının hisse değerlemesine ters etkisi (-0.5x)
-        pctDelta = s.bistPct - 0.5 * s.ratePct;
-      } else if (cat === "Hisse ABD/Avrupa") {
-        pctDelta = s.usdPct;
-      } else if (cat === "Altın") {
-        pctDelta = s.goldPct;
-      } else if (cat === "Döviz" || cat === "Kripto") {
-        pctDelta = s.usdPct;
-      } else if (cat === "Fon") {
-        pctDelta = 0.5 * s.bistPct - 0.25 * s.ratePct;
-      } else if (cat === "Nakit") {
-        pctDelta = cur === "TRY" ? 0 : s.usdPct;
-      }
-      const mult = Math.max(0, 1 + pctDelta / 100);
-      const nextVal = val * mult;
-      baseTotal += val;
-      shockedTotal += nextVal;
-      if (!byCat[cat]) byCat[cat] = { base: 0, shocked: 0, diff: 0 };
-      byCat[cat].base += val;
-      byCat[cat].shocked += nextVal;
-      byCat[cat].diff += nextVal - val;
-    }
-
-    const diffTL = shockedTotal - baseTotal;
-    const diffPct = baseTotal > 0 ? (diffTL / baseTotal) * 100 : 0;
-    return { insufficient: false, baseTotal, shockedTotal, diffTL, diffPct, byCat };
-  }
-
-  // ---------- Analiz Sekmesi UI Render ----------
+  // ---------- Analiz Sekmesi UI Render (Reel Getiri + Risk) ----------
   function buildAssetReturnInputs(posRows, hist) {
     if (!Array.isArray(posRows) || !hist) return [];
     const total = posRows.reduce((s, r) => s + (Number(r.val) || 0), 0);
@@ -582,13 +356,6 @@
     }
 
     const pos = Array.isArray(snap && snap.posRows) ? snap.posRows : [];
-    const cash = Array.isArray(snap && snap.cashRows) ? snap.cashRows : [];
-    const allPos = pos
-      .map(r => ({ sym: r.sym, cat: categorizeAsset(r), cur: r.cur || "TRY", val: Number(r.val) || 0 }))
-      .concat(cash.map(c => ({ sym: c.sym, cat: "Nakit", cur: c.cur || "TRY", val: Number(c.val) || 0 })));
-
-    const catVals = {};
-    for (const p of allPos) catVals[p.cat] = (catVals[p.cat] || 0) + p.val;
 
     // 1) Reel Getiri (önce önbellekten anında çiz, sonra arka planda tazele)
     const cachedMacro = safeLSGet(MACRO_CACHE_KEY);
@@ -634,139 +401,26 @@
       riskRows.push(`<div class="pf-adv-row"><span title="En az 20 ortak gün geçmişi olan varlıklardan hesaplanır">Risk Katkısı</span><span class="mut sm">Yetersiz veri</span></div>`);
     }
 
-    // 3) Temettü Projeksiyonu
-    const divRes = computeDividendProjection(
-      snap && snap.trades,
-      { USD: (snap && snap.fxUsd) || 1, EUR: (snap && snap.fxEur) || 1 }
-    );
-
-    const targets = loadTargetAlloc();
-
     host.innerHTML = [
-      // Kart 1: Otomatik Reel Getiri
       `<div class="card pf-adv-card" id="pfAdvRealCard">
         <div class="row"><b>📈 Reel Getiri</b><button type="button" class="s pf-adv-mini-btn" id="pfAdvPrintBtn">A4 PDF</button></div>
         <div id="pfAdvRealBody" style="margin-top:6px"></div>
       </div>`,
-      // Kart 2: Risk Metrikleri
       `<div class="card pf-adv-card" id="pfAdvRiskCard">
         <div class="row"><b>🛡️ Risk</b><span class="mut sm">VaR · CVaR · HHI · Katkı</span></div>
         <div style="margin-top:6px">${riskRows.join("")}</div>
-      </div>`,
-      // Kart 3: Hedef Dağılım & Rebalancing
-      `<div class="card pf-adv-card" id="pfAdvRebalCard">
-        <div class="row"><b>⚖️ Hedef Dağılım &amp; Dengeleme</b><span class="mut sm" id="pfRebalSumLbl"></span></div>
-        <div class="pf-rebal-inputs" id="pfRebalInputs">
-          ${CATEGORIES.map(c => `<label class="pf-rebal-cell"><span>${esc(c)}</span><input type="text" inputmode="decimal" data-tcat="${esc(c)}" value="${targets[c] ?? 0}"></label>`).join("")}
-        </div>
-        <div class="pf-adv-row" style="margin-top:8px">
-          <label for="pfRebalCash" class="mut sm">Yeni Nakit (₺ · satışsız öneri)</label>
-          <input id="pfRebalCash" type="text" inputmode="decimal" placeholder="örn. 25000" style="width:120px;margin:0">
-        </div>
-        <div id="pfRebalOut" style="margin-top:8px"></div>
-        <div class="mut sm" style="margin-top:6px">⚠️ Dengeleme önerilerine vergi ve komisyon dahil değildir.</div>
-      </div>`,
-      // Kart 4: Senaryo & Temettü
-      `<div class="card pf-adv-card" id="pfAdvScenCard">
-        <div class="row"><b>🎛️ Senaryo &amp; Temettü</b><span class="mut sm">Makro Şok Simülatörü</span></div>
-        <div class="pf-adv-divbox" style="margin-top:6px">
-          ${
-            divRes.insufficient
-              ? '<div class="mut sm">Temettü projeksiyonu: Yetersiz veri (henüz temettü kaydı yok).</div>'
-              : `<div class="pf-adv-row"><span title="Son 12 ay temettü kayıtlarından yıllık/çeyreklik/aylık tahmin">Temettü Projeksiyonu</span><b>${fmtTL(divRes.annual)}/yıl</b></div>
-                 <div class="mut sm">Çeyreklik ≈ ${fmtTL(divRes.quarterly)} · Aylık ≈ ${fmtTL(divRes.monthly)} (${divRes.count} kayıt)</div>`
-          }
-        </div>
-        <div class="pf-shock-grid" style="margin-top:8px">
-          <label class="pf-shock-row"><span>BIST</span><input type="range" id="pfShBist" min="-50" max="50" step="5" value="-20"><b id="pfShBistV">-20%</b></label>
-          <label class="pf-shock-row"><span>USD/TRY</span><input type="range" id="pfShUsd" min="-30" max="60" step="5" value="20"><b id="pfShUsdV">+20%</b></label>
-          <label class="pf-shock-row"><span>Altın</span><input type="range" id="pfShGold" min="-40" max="50" step="5" value="-15"><b id="pfShGoldV">-15%</b></label>
-          <label class="pf-shock-row"><span>Faiz</span><input type="range" id="pfShRate" min="-15" max="20" step="1" value="5"><b id="pfShRateV">+5%</b></label>
-        </div>
-        <div id="pfShockOut" style="margin-top:8px"></div>
       </div>`
     ].join("");
 
-    // PDF Yazdır
     const printBtn = host.querySelector("#pfAdvPrintBtn");
     if (printBtn) printBtn.onclick = () => global.print && global.print();
 
-    // Reel Getiri çiz + arka planda tazele
     renderRealBox(cachedMacro);
     fetchMacroBenchmarks(false).then(m => { if (m) renderRealBox(m); }).catch(() => {});
-
-    // Rebalancing canlı güncelleme
-    const renderRebal = () => {
-      const tMap = {};
-      host.querySelectorAll("[data-tcat]").forEach(inp => {
-        const v = parseFloat(String(inp.value || "0").replace(",", "."));
-        tMap[inp.dataset.tcat] = Number.isFinite(v) && v >= 0 ? v : 0;
-      });
-      saveTargetAlloc(tMap);
-      const sumT = Object.values(tMap).reduce((a, b) => a + b, 0);
-      const sumLbl = host.querySelector("#pfRebalSumLbl");
-      if (sumLbl) sumLbl.textContent = `Toplam %${sumT.toFixed(0)}`;
-      const cashRaw = host.querySelector("#pfRebalCash");
-      const cashVal = cashRaw ? Math.max(0, parseFloat(String(cashRaw.value || "0").replace(",", ".")) || 0) : 0;
-      const res = computeRebalancing(catVals, tMap, cashVal);
-      const outEl = host.querySelector("#pfRebalOut");
-      if (!outEl) return;
-      if (res.insufficient) {
-        outEl.innerHTML = '<div class="mut sm">Yetersiz veri — hedef dağılım için en az bir varlık ve pozitif hedef % girin.</div>';
-        return;
-      }
-      const rowsHtml = res.rows
-        .map(r => {
-          const diffCls = r.tradeDiffTL >= 0 ? "up" : "dn";
-          const action = r.tradeDiffTL >= 0 ? "Al" : "Sat";
-          const newCashCol = cashVal > 0 ? `<td>${r.newCashBuyTL > 0 ? fmtTL(r.newCashBuyTL) : "—"}</td>` : "";
-          return `<tr><td>${esc(r.cat)}</td><td>%${r.curPct.toFixed(1)}</td><td>%${r.targetPct.toFixed(1)}</td><td class="${diffCls}">${action} ${fmtTL(Math.abs(r.tradeDiffTL))}</td>${newCashCol}</tr>`;
-        })
-        .join("");
-      outEl.innerHTML = `<div style="overflow-x:auto"><table class="pf-adv-tbl"><tr><th>Kategori</th><th>Mevcut</th><th>Hedef</th><th>Satışlı Fark</th>${cashVal > 0 ? "<th>Yeni Nakit</th>" : ""}</tr>${rowsHtml}</table></div>`;
-    };
-    host.querySelectorAll("[data-tcat], #pfRebalCash").forEach(el => el.addEventListener("input", renderRebal));
-    renderRebal();
-
-    // Makro Şok canlı güncelleme
-    const renderShock = () => {
-      const getS = id => Number((host.querySelector("#" + id) || {}).value || 0);
-      const sh = {
-        bistPct: getS("pfShBist"),
-        usdPct: getS("pfShUsd"),
-        goldPct: getS("pfShGold"),
-        ratePct: getS("pfShRate")
-      };
-      const setV = (id, v) => {
-        const el = host.querySelector("#" + id);
-        if (el) el.textContent = (v >= 0 ? "+" : "") + v + "%";
-      };
-      setV("pfShBistV", sh.bistPct);
-      setV("pfShUsdV", sh.usdPct);
-      setV("pfShGoldV", sh.goldPct);
-      setV("pfShRateV", sh.ratePct);
-
-      const sim = simulateMacroShock(allPos, sh);
-      const outEl = host.querySelector("#pfShockOut");
-      if (!outEl) return;
-      if (sim.insufficient) {
-        outEl.innerHTML = '<div class="mut sm">Yetersiz veri — şok simülasyonu için en az bir pozisyon gerekir.</div>';
-        return;
-      }
-      outEl.innerHTML = `<div class="pf-adv-row"><span>Simüle Portföy Değeri</span><b>${fmtTL(sim.shockedTotal)}</b></div>
-        <div class="pf-adv-row"><span>Tahmini Etki</span><b class="${sim.diffTL >= 0 ? "up" : "dn"}">${sim.diffTL >= 0 ? "+" : ""}${fmtTL(sim.diffTL)} (${fmtPct(sim.diffPct)})</b></div>`;
-    };
-    ["pfShBist", "pfShUsd", "pfShGold", "pfShRate"].forEach(id => {
-      const el = host.querySelector("#" + id);
-      if (el) el.addEventListener("input", renderShock);
-    });
-    renderShock();
   }
 
   global.PortfoyAdvanced = {
     MACRO_CACHE_KEY,
-    TARGET_ALLOC_KEY,
-    CATEGORIES,
     realReturnFormula,
     computeRealReturns,
     parseTcmbTufeHtml,
@@ -776,12 +430,6 @@
     computeHistoricalVaR,
     computeRiskContributions,
     computeHHI,
-    categorizeAsset,
-    loadTargetAlloc,
-    saveTargetAlloc,
-    computeRebalancing,
-    computeDividendProjection,
-    simulateMacroShock,
     renderAnalizCards
   };
 })(typeof window !== "undefined" ? window : globalThis);

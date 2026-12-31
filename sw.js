@@ -1,4 +1,4 @@
-const C='portfoy-v89',A=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','css/portfoy-ux.css','js/portfoy-guard.js','js/portfoy-catalog.js','js/portfoy-advanced.js'];
+const C='portfoy-v90',A=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','css/portfoy-ux.css','js/portfoy-guard.js','js/portfoy-catalog.js','js/portfoy-advanced.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(A.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('message',e=>{if(e.data==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
