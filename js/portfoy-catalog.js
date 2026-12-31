@@ -391,7 +391,9 @@
 
   function getPriceMeta(sym) {
     const all = readJson(META_KEY);
-    return all[String(sym || "").toUpperCase()] || null;
+    const e = all[String(sym || "").toUpperCase()] || null;
+    if (e && /^tablo$/i.test(String(e.src || ""))) return { ...e, src: "Önbellek" };
+    return e;
   }
 
   // ---------------------------------------------------------------------------

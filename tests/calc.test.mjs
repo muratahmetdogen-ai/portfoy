@@ -830,6 +830,215 @@ test('29. v94 Yerel Yedekleme: düz ve şifreli JSON round-trip + Android Share 
   await assert.rejects(() => guard.backup.decode(encOut, {}), /PIN kasasını açınız/);
 });
 
+test('30. v95 Fiyat eşleme (SHELL->SHEL), Tablo etiket temizliği ve otomatik KAP takip', () => {
+  // 1) HTML & JS'te eski "Google Tablo" veya manuel KAP takip kartı kalmadı
+  assert.doesNotMatch(html, /id="kapAl"|id="kapAlSave"|KAP Takip Listesi|Google Tablo/);
+  assert.doesNotMatch(mainJs, /function kapAlUI|kapAlSave|Google Tablo/);
+
+  // 2) YBUILT önceliği (SHELL -> SHEL) ve normPriceSrc
+  assert.match(mainJs, /const YBUILT = \{[^}]*SHELL:\s*'SHEL'/);
+  assert.match(mainJs, /const ySym = [\s\S]*?YBUILT\[sym\][\s\S]*?meta\[sym\]/);
+
+  const normMatch = mainJs.match(/function normPriceSrc\(raw\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(normMatch, 'normPriceSrc fonksiyonu bulunamadı');
+  const normPriceSrc = new Function('raw', normMatch[0].replace(/^function normPriceSrc\(raw\)\s*\{/, '').replace(/\}$/, ''));
+  assert.equal(normPriceSrc('Tablo'), 'Önbellek');
+  assert.equal(normPriceSrc('Google Tablo'), 'Önbellek');
+  assert.equal(normPriceSrc('manual'), 'Manuel');
+  assert.equal(normPriceSrc('Yahoo'), 'Yahoo');
+  assert.equal(normPriceSrc(''), 'Önbellek');
+
+  // 3) catalog getPriceMeta legacy Tablo normalizasyonu
+  const catSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-catalog.js'), 'utf8');
+  assert.match(catSrc, /tablo[\s\S]{0,80}Önbellek/i);
+
+  // 4) syncKapWatchlist otomatik ekleme / sıfır pozisyonda çıkarma
+  const syncMatch = mainJs.match(/function syncKapWatchlist\(\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(syncMatch, 'syncKapWatchlist fonksiyonu bulunamadı');
+  const mockKap = { items: [{ id: '1', sym: 'THYAO' }, { id: '2', sym: 'ASELS' }] };
+  let saved = 0;
+  const ctx = vm.createContext({
+    trades: [
+      { id: 't1', date: '2026-01-05', sym: 'THYAO', side: 'buy', qty: 10, price: 300, market: 'BIST' },
+      { id: 't2', date: '2026-01-05', sym: 'ASELS', side: 'buy', qty: 5, price: 80, market: 'BIST' },
+      { id: 't3', date: '2026-01-06', sym: 'ASELS', side: 'sell', qty: 5, price: 85, market: 'BIST' },
+      { id: 't4', date: '2026-01-06', sym: 'AAPL', side: 'buy', qty: 2, price: 200, market: 'ABD' }
+    ],
+    calc: () => ({
+      THYAO: { sym: 'THYAO', qty: 10, market: 'BIST' },
+      ASELS: { sym: 'ASELS', qty: 0, market: 'BIST' },
+      AAPL: { sym: 'AAPL', qty: 2, market: 'ABD' }
+    }),
+    mk: s => s.market,
+    kap: mockKap,
+    kapSave: () => { saved++; },
+    Set, Object, Array
+  });
+  vm.runInContext(syncMatch[0], ctx);
+  const held = ctx.syncKapWatchlist();
+  assert.deepEqual(held, ['THYAO']);
+  assert.deepEqual(mockKap.items.map(x => x.sym), ['THYAO']);
+  assert.equal(saved, 1);
+  // Idempotent ikinci çağrı
+  ctx.syncKapWatchlist();
+  assert.equal(saved, 1);
+});
+
+test('31. v95 Gerçek WebCrypto AES-GCM sentetik yedek round-trip (düz + şifreli + hatalı PIN/bozuk JSON)', async () => {
+  const { webcrypto } = await import('node:crypto');
+  const subtle = webcrypto.subtle;
+
+  async function deriveAesKey(pin, salt) {
+    const base = await subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+    return subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+      base,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+  const b64 = u8 => Buffer.from(u8).toString('base64');
+  const unb64 = s => new Uint8Array(Buffer.from(s, 'base64'));
+
+  const salt = webcrypto.getRandomValues(new Uint8Array(16));
+  const goodKey = await deriveAesKey('246810', salt);
+  const wrongKey = await deriveAesKey('999999', salt);
+
+  const encryptText = async (plain) => {
+    const iv = webcrypto.getRandomValues(new Uint8Array(12));
+    const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, goodKey, new TextEncoder().encode(plain));
+    return { iv: b64(iv), ct: b64(new Uint8Array(ct)) };
+  };
+  const decryptWith = (key) => async (iv, ct) => {
+    const pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(ct));
+    return new TextDecoder().decode(pt);
+  };
+
+  const syntheticPortfolio = {
+    v: 95,
+    trades: [
+      { id: 'syn-1', date: '2026-02-10', sym: 'THYAO', side: 'buy', qty: 12.5, price: 312.4, market: 'BIST' },
+      { id: 'syn-2', date: '2026-03-01', sym: 'AVGO', side: 'buy', qty: 0.484838, price: 393.69, market: 'ABD' }
+    ],
+    prices: { THYAO: { price: 325.1, src: 'Yahoo' }, AVGO: { price: 393.69, src: 'Yahoo' } }
+  };
+  const raw = JSON.stringify(syntheticPortfolio);
+
+  // 1) Düz JSON round-trip sayısal eşitlik
+  const plainOut = await guard.backup.encode(raw, { encrypt: false });
+  const plainBack = JSON.parse(await guard.backup.decode(plainOut, {}));
+  assert.equal(plainBack.trades.length, 2);
+  assert.equal(plainBack.trades[1].qty, 0.484838);
+  assert.equal(plainBack.prices.AVGO.price, 393.69);
+
+  // 2) Gerçek AES-GCM-256 şifreli round-trip
+  const encOut = await guard.backup.encode(raw, { encrypt: true, encryptText });
+  const env = JSON.parse(encOut);
+  assert.equal(env.enc, 1);
+  assert.ok(env.iv && env.ct);
+  assert.doesNotMatch(encOut, /THYAO|AVGO|393\.69/);
+  const decRaw = await guard.backup.decode(encOut, { decryptText: decryptWith(goodKey) });
+  assert.deepEqual(JSON.parse(decRaw), syntheticPortfolio);
+
+  // 3) Yanlış PIN ile çözme reddedilir
+  await assert.rejects(() => guard.backup.decode(encOut, { decryptText: decryptWith(wrongKey) }));
+
+  // 4) Kasa kilitliyken şifreli yedek reddedilir
+  await assert.rejects(() => guard.backup.decode(encOut, {}), /PIN kasasını açınız/);
+
+  // 5) Bozuk JSON şifre zarfı reddedilir
+  await assert.rejects(() => guard.backup.decode('{"enc":1,"iv":"BAD","ct":"BAD"}', { decryptText: decryptWith(goodKey) }));
+});
+
+test('32. v95 Google Drive appDataFolder (portfoy-drive.js): varsayılan kapalı 0 ağ çağrısı + mock bağlan/yedekle/geri yükle/kes', async () => {
+  const driveSrc = fs.readFileSync(path.join(rootDir, 'js/portfoy-drive.js'), 'utf8');
+  const store = new Map();
+  let fetchCalls = 0;
+  const uploaded = { body: '', url: '', method: '' };
+  const mockFetch = async (url, init = {}) => {
+    fetchCalls++;
+    const u = String(url);
+    if (u.includes('/drive/v3/files?spaces=appDataFolder')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ files: uploaded.body ? [{ id: 'file-1', name: 'portfoy-backup.json' }] : [] })
+      };
+    }
+    if (u.includes('/upload/drive/v3/files')) {
+      uploaded.url = u;
+      uploaded.method = init.method || 'POST';
+      uploaded.body = String(init.body || '');
+      return { ok: true, status: 200, json: async () => ({ id: 'file-1' }) };
+    }
+    if (u.includes('/drive/v3/files/file-1?alt=media')) {
+      // Multipart gövdeden son JSON parçasını çıkar
+      const parts = uploaded.body.split('\r\n\r\n');
+      const payload = parts[parts.length - 1].replace(/\r\n--portfoy_drv_[\s\S]*$/, '');
+      return { ok: true, status: 200, text: async () => payload };
+    }
+    return { ok: false, status: 404, text: async () => '' };
+  };
+
+  const win = {
+    PortfoyGuard: guard,
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    },
+    fetch: mockFetch
+  };
+  const ctx = vm.createContext({
+    window: win,
+    globalThis: win,
+    localStorage: win.localStorage,
+    fetch: mockFetch,
+    encodeURIComponent, Date, Object, JSON, Error, String, Boolean, console
+  });
+  vm.runInContext(driveSrc, ctx);
+  const drv = win.PortfoyDrive;
+
+  // 1) Varsayılan kapalı: 0 ağ çağrısı
+  assert.equal(drv.isConnected(), false);
+  assert.equal(drv.DRIVE_SCOPE, 'https://www.googleapis.com/auth/drive.appdata');
+  assert.equal(fetchCalls, 0);
+
+  // 2) Mock OAuth ile bağlan
+  const mockAuth = {
+    signIn: async () => ({ authentication: { accessToken: 'tok-test-123' }, email: 'test@example.com' }),
+    signOut: async () => {}
+  };
+  const conn = await drv.connect({ authProvider: mockAuth, clientId: 'test-client-id' });
+  assert.equal(conn.connected, true);
+  assert.equal(drv.isConnected(), true);
+  assert.equal(fetchCalls, 0);
+
+  // 3) Şifreli yedekle -> appDataFolder
+  const raw = JSON.stringify({ trades: [{ sym: 'THYAO', qty: 5, price: 300 }] });
+  const fakeEnc = async s => ({ iv: 'IV_DRV', ct: Buffer.from(s, 'utf8').toString('base64') });
+  const fakeDec = async (iv, ct) => {
+    assert.equal(iv, 'IV_DRV');
+    return Buffer.from(ct, 'base64').toString('utf8');
+  };
+  const bak = await drv.backupToDrive(raw, { encrypt: true, encryptText: fakeEnc, fetchFn: mockFetch });
+  assert.equal(bak.ok, true);
+  assert.equal(bak.encrypted, true);
+  assert.match(uploaded.body, /"parents":\["appDataFolder"\]/);
+  assert.ok(fetchCalls >= 2);
+
+  // 4) Drive'dan geri yükle + şifre çöz
+  const restored = await drv.restoreFromDrive({ decryptText: fakeDec, fetchFn: mockFetch });
+  assert.equal(restored, raw);
+
+  // 5) Bağlantıyı kes -> durum ve token temizlenir
+  await drv.disconnect();
+  assert.equal(drv.isConnected(), false);
+  assert.equal(store.get(drv.TOKEN_KEY), undefined);
+});
+
+
 
 
 
