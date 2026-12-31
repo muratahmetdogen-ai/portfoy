@@ -1119,9 +1119,9 @@ test('34. v96 KAP sessiz önbellek / manuel hata bannerı ve heroErr önbellek v
   assert.match(mainJs, /kapRefBtn'\)\?\.addEventListener\('click', \(\) => kapDirect\(true\)\)/);
   assert.doesNotMatch(mainJs, /Ayarlar → KAP’tan kısa ad ekle/);
 
-  // 2) heroErr: önbellekte fiyatı olan semboller "önbellekten", olmayanlar "alınamadı" olarak ayrılır
-  const heroMatch = mainJs.match(/function heroErr\(\)\s*\{[\s\S]*?\n\}/);
-  assert.ok(heroMatch, 'heroErr fonksiyonu bulunamadı');
+  // 2) heroErr: önbellekte fiyatı olan semboller "önbellekten gösteriliyor", olmayanlar "canlı fiyat yok" ("alınamadı" yok)
+  const heroInfoMatch = mainJs.match(/function heroErrInfo\(\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(heroInfoMatch, 'heroErrInfo fonksiyonu bulunamadı');
   const runHero = (fail, pricesObj) => {
     const ctx = vm.createContext({
       LASTERR: { fail, dbg: [] },
@@ -1130,25 +1130,30 @@ test('34. v96 KAP sessiz önbellek / manuel hata bannerı ve heroErr önbellek v
       esc: s => String(s),
       Date, String, RegExp
     });
-    vm.runInContext(heroMatch[0], ctx);
-    return ctx.heroErr();
+    vm.runInContext(heroInfoMatch[0], ctx);
+    return ctx.heroErrInfo();
   };
 
-  // Tümü önbellekten
+  // Tümü önbellekten: missingCount = 0, "alınamadı" yok
   const hCached = runHero(['AVGO', 'SHELL'], {
     AVGO: { price: 393.69, at: Date.now() - 3600e3, src: 'Önbellek' },
     SHELL: { price: 98.8, at: Date.now() - 3600e3, src: 'Önbellek' }
   });
-  assert.match(hCached, /ℹ 2 fiyat önbellekten/);
-  assert.doesNotMatch(hCached, /2 fiyat alınamadı/);
-  assert.match(hCached, /AVGO — canlı kaynak yanıt vermedi · son güncelleme:/);
+  assert.equal(hCached.missingCount, 0);
+  assert.equal(hCached.cachedCount, 2);
+  assert.match(hCached.html, /ℹ 2 fiyat önbellekten gösteriliyor/);
+  assert.doesNotMatch(hCached.html, /alınamadı|Alınamayan/i);
+  assert.match(hCached.html, /AVGO — canlı fiyat yok, önbellekten gösteriliyor/);
 
-  // 1 alınamadı + 1 önbellekten
+  // 1 canlı fiyat yok + 1 önbellekten
   const hMixed = runHero(['AVGO', 'XYZ'], {
     AVGO: { price: 393.69, at: Date.now() - 3600e3, src: 'Önbellek' }
   });
-  assert.match(hMixed, /⚠ 1 fiyat alınamadı · 1 önbellekten/);
-  assert.match(hMixed, /XYZ — canlı kaynak yanıt vermedi · son güncelleme: yok/);
+  assert.equal(hMixed.missingCount, 1);
+  assert.equal(hMixed.cachedCount, 1);
+  assert.match(hMixed.html, /⚠ 1 hissede canlı fiyat yok · 1 önbellekten/);
+  assert.doesNotMatch(hMixed.html, /alınamadı|Alınamayan/i);
+  assert.match(hMixed.html, /XYZ — canlı fiyat yok/);
 });
 
 test('35. v98 Midas tamamen kaldırıldı, KAP doğrudan RSS (KAP Haberleri + Yedek Arama) zinciri ve açılışta otomatik çekim', () => {
@@ -1171,6 +1176,30 @@ test('35. v98 Midas tamamen kaldırıldı, KAP doğrudan RSS (KAP Haberleri + Ye
   // 4) İlk açılışta otomatik KAP çekimi
   assert.match(mainJs, /setTimeout\(\(\) => kapDirect\(false\), 1800\)/);
 });
+
+test('36. v99 Para birimine duyarlı AVGO/SHELL eşlemesi (SHELL:EUR->SHELL.AS, SHELL:USD->SHEL, AVGO:EUR->1YD.DE) ve FX kur dönüşümü', () => {
+  assert.match(mainJs, /'SHELL:EUR':\s*'SHELL\.AS'/);
+  assert.match(mainJs, /'SHELL:USD':\s*'SHEL'/);
+  assert.match(mainJs, /'AVGO:EUR':\s*'1YD\.DE'/);
+  assert.match(mainJs, /'AVGO:USD':\s*'AVGO'/);
+
+  const convMatch = mainJs.match(/function convertPxCurrency\(px, pv, fromCur, toCur\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(convMatch, 'convertPxCurrency fonksiyonu bulunamadı');
+  const ctx = vm.createContext({
+    prices: { FX_USD: { price: 36 }, FX_EUR: { price: 40 } },
+    String
+  });
+  vm.runInContext(convMatch[0], ctx);
+  // 100 USD -> EUR = 100 * (36 / 40) = 90 EUR
+  const rEur = ctx.convertPxCurrency(100, 95, 'USD', 'EUR');
+  assert.ok(Math.abs(rEur.price - 90) < 1e-9);
+  assert.ok(Math.abs(rEur.prev - 85.5) < 1e-9);
+  // 100 USD -> TRY = 3600 TRY
+  const rTry = ctx.convertPxCurrency(100, null, 'USD', 'TRY');
+  assert.ok(Math.abs(rTry.price - 3600) < 1e-9);
+  assert.equal(rTry.prev, null);
+});
+
 
 
 

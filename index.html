@@ -5204,9 +5204,9 @@ function showLast() {
   setHts();
 }
 
-function heroErr() {
+function heroErrInfo() {
   const L = LASTERR;
-  if (!L.fail.length && !L.dbg.length) return '';
+  if (!L.fail.length && !L.dbg.length) return { html: '', missingCount: 0, cachedCount: 0 };
   const cached = [],
     missing = [],
     detailLines = [];
@@ -5218,25 +5218,33 @@ function heroErr() {
     if (p && p.price > 0) {
       const tsStr = p.at ? new Date(p.at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'bilinmiyor';
       cached.push(sym);
-      detailLines.push(`${sym} — ${reason} · son güncelleme: ${tsStr} (önbellek)`);
+      detailLines.push(`${sym} — canlı fiyat yok, önbellekten gösteriliyor (${reason} · son güncelleme: ${tsStr})`);
     } else {
       missing.push(sym);
-      detailLines.push(`${sym} — ${reason} · son güncelleme: yok`);
+      detailLines.push(`${sym} — canlı fiyat yok (${reason} · son güncelleme: yok)`);
     }
   }
   const lines = [];
-  if (missing.length) lines.push('Alınamayan: ' + missing.join(', '));
-  if (cached.length) lines.push('Önbellekten: ' + cached.join(', '));
+  if (missing.length) lines.push('Canlı fiyat yok: ' + missing.join(', '));
+  if (cached.length) lines.push('Önbellekten gösteriliyor: ' + cached.join(', '));
   detailLines.forEach(x => lines.push('• ' + x));
   if (L.fail.length) {
-    lines.push('İpucu: İlgili hisseye dokunup "Fiyatı Elle Güncelle" kutusundan geçici fiyat girebilirsiniz.');
+    lines.push('İpucu: İlgili hisseye dokunup "Fiyatı Elle Güncelle" kutusundan manuel fiyat girebilirsiniz.');
   }
   L.dbg.forEach(x => lines.push(x));
-  let head = '⚠ veri uyarısı';
-  if (missing.length && cached.length) head = `⚠ ${missing.length} fiyat alınamadı · ${cached.length} önbellekten`;
-  else if (missing.length) head = `⚠ ${missing.length} fiyat alınamadı`;
-  else if (cached.length) head = `ℹ ${cached.length} fiyat önbellekten`;
-  return `<details id="herr"${HERR_OPEN ? ' open' : ''}><summary>${head} · ayrıntı</summary><pre>${esc(lines.join('\n'))}</pre></details>`;
+  let head = 'ℹ veri bilgisi';
+  if (missing.length && cached.length) head = `⚠ ${missing.length} hissede canlı fiyat yok · ${cached.length} önbellekten`;
+  else if (missing.length) head = `⚠ ${missing.length} hissede canlı fiyat yok`;
+  else if (cached.length) head = `ℹ ${cached.length} fiyat önbellekten gösteriliyor`;
+  return {
+    html: `<details id="herr"${HERR_OPEN ? ' open' : ''}><summary>${head} · ayrıntı</summary><pre>${esc(lines.join('\n'))}</pre></details>`,
+    missingCount: missing.length,
+    cachedCount: cached.length
+  };
+}
+
+function heroErr() {
+  return heroErrInfo().html;
 }
 
 document.addEventListener(
@@ -5557,7 +5565,32 @@ async function fillPrev(key, tick) {
   } catch (e) {}
 }
 
+const YBUILT_CUR = {
+  'SHELL:EUR': 'SHELL.AS',
+  'SHELL:USD': 'SHEL',
+  'AVGO:EUR': '1YD.DE',
+  'AVGO:USD': 'AVGO'
+};
+
+function convertPxCurrency(px, pv, fromCur, toCur) {
+  const f = String(fromCur || '').toUpperCase();
+  const t = String(toCur || '').toUpperCase();
+  if (!f || !t || f === t) return { price: px, prev: pv };
+  const usd = typeof prices !== 'undefined' && prices && prices.FX_USD && prices.FX_USD.price > 0 ? prices.FX_USD.price : 0;
+  const eur = typeof prices !== 'undefined' && prices && prices.FX_EUR && prices.FX_EUR.price > 0 ? prices.FX_EUR.price : 0;
+  const toTry = c => (c === 'TRY' ? 1 : c === 'USD' ? usd : c === 'EUR' ? eur : 0);
+  const rf = toTry(f),
+    rt = toTry(t);
+  if (rf > 0 && rt > 0) {
+    const k = rf / rt;
+    return { price: px * k, prev: pv > 0 ? pv * k : null };
+  }
+  return null;
+}
+
 const ySym = (sym, cur) => {
+  const cKey = sym + ':' + String(cur || '').toUpperCase();
+  if (YBUILT_CUR[cKey]) return YBUILT_CUR[cKey];
   if (typeof YBUILT !== 'undefined' && YBUILT[sym]) return YBUILT[sym];
   const m3 = meta[sym];
   if (m3 && m3.ytick) return m3.ytick;
@@ -5566,7 +5599,9 @@ const ySym = (sym, cur) => {
 
 async function stockPrice(sym, cur) {
   const defTick = /[.=]/.test(sym) ? sym : cur === 'TRY' ? sym + '.IS' : sym;
+  const cKey = sym + ':' + String(cur || '').toUpperCase();
   const cands = [
+    YBUILT_CUR[cKey] || null,
     typeof YBUILT !== 'undefined' ? YBUILT[sym] : null,
     meta[sym] && meta[sym].ytick,
     defTick
@@ -5608,7 +5643,12 @@ async function _stockPrice(tick, cur) {
       if (!(px > 0) && cl.length) px = cl[cl.length - 1];
       if (!pv && cl.length >= 2) pv = cl[cl.length - 2];
       if (px > 0) {
-        if (m.currency && String(m.currency).toUpperCase() !== cur) return { bad: m.currency };
+        const mc = m.currency ? String(m.currency).toUpperCase() : '';
+        if (mc && mc !== cur) {
+          const conv = convertPxCurrency(px, pv, mc, cur);
+          if (conv && conv.price > 0) return conv;
+          return { bad: m.currency };
+        }
         return { price: px, prev: pv };
       }
     }
@@ -6306,16 +6346,16 @@ function render() {
     if (badN) hwCount += badN;
     hwParts.push(HLH);
   }
-  const hErrHtml = heroErr();
-  if (hErrHtml) {
-    hwCount += LASTERR.fail.length || 1;
-    hwParts.push(hErrHtml);
+  const hErr = heroErrInfo();
+  if (hErr.html) {
+    if (hErr.missingCount > 0) hwCount += hErr.missingCount;
+    hwParts.push(hErr.html);
   }
   const hwHtml =
     hwCount > 0
       ? `<details class="hero-warn"><summary><span>⚠ ${hwCount} uyarı · Detay</span><span>▾</span></summary><div class="hw-body">${hwParts.join('')}</div></details>`
-      : HLH
-        ? `<div class="hw-body" style="margin-top:8px">${HLH}</div>`
+      : hwParts.length
+        ? `<div class="hw-body" style="margin-top:8px">${hwParts.join('')}</div>`
         : '';
   $('hero').innerHTML =
     `<div class="hrow"><span class="l">Portföy Değeri</span><span class="hr"><button class="eye" id="eye" aria-label="Göster/Gizle">${hide ? '🙈' : '👁'}</button></span></div>
